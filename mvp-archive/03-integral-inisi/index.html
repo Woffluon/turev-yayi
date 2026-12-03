@@ -1,0 +1,2663 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>03 · İntegral İnişi — AYT Matematik Simülasyonu</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+  <style>
+    :root {
+      --color-canvas: #f2f2f2;
+      --color-main: #eeeeee;
+      --color-white: #ffffff;
+      --color-ink: #222222;
+      --color-muted: #555555;
+      --color-edge: #e6e6e6;
+      --color-rule: #ededed;
+      --color-blue: #0275fd;
+      --color-stage: #141414;
+      --color-stage-card: #242424;
+      --color-ok: #059669;
+      --color-warn: #d97706;
+      --color-danger: #dc2626;
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-tight: "Inter Tight", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--color-canvas);
+      color: var(--color-ink);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      min-height: 620px;
+      background: var(--color-canvas);
+    }
+
+    /* Üst Çubuk (52px) */
+    .topbar {
+      height: 52px;
+      flex-shrink: 0;
+      background: var(--color-white);
+      border-bottom: 1px solid var(--color-edge);
+      padding: 0 16px;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 16px;
+      letter-spacing: -0.04em;
+      color: var(--color-ink);
+      white-space: nowrap;
+    }
+
+    .brand-tag {
+      font-family: var(--font-tight);
+      font-weight: 500;
+      font-size: 12px;
+      letter-spacing: 0;
+      color: var(--color-muted);
+      padding-left: 10px;
+      border-left: 1px solid var(--color-edge);
+    }
+
+    .mode-tabs {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--color-canvas);
+      padding: 3px;
+      border-radius: 6px;
+      border: 1px solid var(--color-edge);
+    }
+
+    .mode-tab {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--color-muted);
+      font-family: var(--font-tight);
+      font-weight: 600;
+      font-size: 13px;
+      padding: 6px 12px;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: background-color 0.2s cubic-bezier(0.4, 0.4, 0, 1), color 0.2s;
+      white-space: nowrap;
+    }
+
+    .mode-tab:hover {
+      color: var(--color-ink);
+    }
+
+    .mode-tab.active {
+      background: var(--color-white);
+      color: var(--color-blue);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+    }
+
+    .status-wrap {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      height: 30px;
+      padding: 0 11px;
+      border-radius: 4px;
+      border: 1px solid var(--color-edge);
+      background: var(--color-white);
+      font-family: var(--font-tight);
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--color-ink);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #8e8e8e;
+      flex-shrink: 0;
+    }
+
+    .status-badge[data-state="running"] .status-dot { background: var(--color-blue); }
+    .status-badge[data-state="landed"] .status-dot { background: var(--color-ok); }
+    .status-badge[data-state="landed"] { border-color: #a7f3d0; color: #065f46; }
+    .status-badge[data-state="crashed"] .status-dot { background: var(--color-danger); }
+    .status-badge[data-state="crashed"] { border-color: #fecaca; color: #991b1b; }
+    .status-badge[data-state="stranded"] .status-dot { background: var(--color-warn); }
+    .status-badge[data-state="stranded"] { border-color: #fde68a; color: #92400e; }
+
+    /* Ana Çalışma Alanı */
+    .workspace {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1.45fr) minmax(380px, 460px);
+      gap: 12px;
+      padding: 12px;
+    }
+
+    /* Sol 3B Sahne */
+    .stage-panel {
+      position: relative;
+      background: var(--color-stage);
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid #242424;
+      min-height: 340px;
+    }
+
+    #threeContainer {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .stage-hud {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      pointer-events: none;
+    }
+
+    .hud-chip {
+      background: rgba(20, 20, 20, 0.84);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 6px;
+      padding: 6px 10px;
+      color: #f7f7f7;
+      font-variant-numeric: tabular-nums;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      min-width: 78px;
+    }
+
+    .hud-label {
+      font-family: var(--font-tight);
+      font-size: 10px;
+      font-weight: 600;
+      color: #9ca3af;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+    }
+
+    .hud-val {
+      font-size: 14px;
+      font-weight: 600;
+      color: #ffffff;
+    }
+
+    .stage-actions {
+      position: absolute;
+      bottom: 12px;
+      right: 12px;
+      display: flex;
+      gap: 6px;
+    }
+
+    .stage-btn {
+      appearance: none;
+      background: rgba(36, 36, 36, 0.9);
+      color: #f7f7f7;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 4px;
+      padding: 6px 10px;
+      font-family: var(--font-tight);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.2s, border-color 0.2s;
+    }
+
+    .stage-btn:hover {
+      background: #333333;
+    }
+
+    .stage-btn.active {
+      border-color: var(--color-blue);
+      color: #ffffff;
+      background: rgba(2, 117, 253, 0.28);
+    }
+
+    .stage-result-strip {
+      position: absolute;
+      bottom: 12px;
+      left: 12px;
+      max-width: calc(100% - 210px);
+      background: rgba(20, 20, 20, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 6px;
+      padding: 7px 11px;
+      color: #eeeeee;
+      font-size: 12px;
+      line-height: 1.35;
+      font-variant-numeric: tabular-nums;
+      pointer-events: none;
+      display: none;
+    }
+
+    .stage-result-strip.visible {
+      display: block;
+    }
+
+    /* Sağ Panel */
+    .side-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-height: 0;
+    }
+
+    .card {
+      background: var(--color-white);
+      border: 1px solid var(--color-edge);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    /* Sağ Üst: Telemetri ve Riemann Canvas Kartı */
+    .telemetry-card {
+      flex: 1;
+      min-height: 260px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .card-header {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--color-rule);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .card-title {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--color-ink);
+    }
+
+    .legend-inline {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 11px;
+      color: var(--color-muted);
+      font-family: var(--font-tight);
+      font-weight: 500;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .swatch {
+      width: 9px;
+      height: 9px;
+      border-radius: 2px;
+      display: inline-block;
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      border-bottom: 1px solid var(--color-rule);
+      flex-shrink: 0;
+    }
+
+    .metric-cell {
+      padding: 8px 10px;
+      border-right: 1px solid var(--color-rule);
+      font-variant-numeric: tabular-nums;
+      min-width: 0;
+    }
+
+    .metric-cell:last-child {
+      border-right: none;
+    }
+
+    .metric-label {
+      font-family: var(--font-tight);
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--color-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .metric-value {
+      margin-top: 2px;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--color-ink);
+      white-space: nowrap;
+    }
+
+    .metric-sub {
+      margin-top: 2px;
+      font-size: 10px;
+      line-height: 1.25;
+      color: var(--color-muted);
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    .canvas-wrap {
+      flex: 1;
+      min-height: 0;
+      position: relative;
+      background: var(--color-white);
+    }
+
+    #telemetryCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Sağ Alt: Kontrol Kartı */
+    .controls-card {
+      flex-shrink: 0;
+      padding: 13px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .mode-section {
+      display: none;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .mode-section.active {
+      display: flex;
+    }
+
+    .slider-row {
+      display: grid;
+      grid-template-columns: 118px 1fr 64px;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .slider-label {
+      font-family: var(--font-tight);
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--color-ink);
+      white-space: nowrap;
+    }
+
+    .slider-val {
+      font-size: 12.5px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+      color: var(--color-ink);
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 4px;
+      background: #e2e2e2;
+      border-radius: 2px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--color-ink);
+      border: 2px solid var(--color-white);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+      cursor: pointer;
+      transition: background-color 0.15s;
+    }
+
+    input[type="range"]::-webkit-slider-thumb:hover {
+      background: var(--color-blue);
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--color-ink);
+      border: 2px solid var(--color-white);
+      cursor: pointer;
+    }
+
+    .method-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-top: 2px;
+    }
+
+    .seg-group {
+      display: inline-flex;
+      background: var(--color-canvas);
+      border: 1px solid var(--color-edge);
+      border-radius: 4px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .seg-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--color-muted);
+      font-family: var(--font-tight);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 4px 9px;
+      border-radius: 3px;
+      cursor: pointer;
+    }
+
+    .seg-btn.active {
+      background: var(--color-white);
+      color: var(--color-blue);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+    }
+
+    .formula-box {
+      background: #f7f7f7;
+      border: 1px solid var(--color-edge);
+      border-radius: 6px;
+      padding: 9px 11px;
+      font-size: 12.5px;
+      line-height: 1.45;
+      color: var(--color-ink);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .formula-math {
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .formula-sub {
+      color: var(--color-muted);
+      font-size: 11.5px;
+      margin-top: 2px;
+    }
+
+    .input-pair {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .field-label {
+      font-family: var(--font-tight);
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--color-muted);
+    }
+
+    .text-input,
+    .num-input {
+      width: 100%;
+      height: 34px;
+      border: 1px solid var(--color-edge);
+      border-radius: 4px;
+      padding: 0 10px;
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--color-ink);
+      background: var(--color-white);
+      font-variant-numeric: tabular-nums;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    .text-input:focus,
+    .num-input:focus {
+      border-color: var(--color-blue);
+    }
+
+    .preset-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .preset-label {
+      font-family: var(--font-tight);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--color-muted);
+      margin-right: 2px;
+    }
+
+    .preset-btn {
+      appearance: none;
+      border: 1px solid var(--color-edge);
+      background: #f7f7f7;
+      color: var(--color-ink);
+      font-family: var(--font-tight);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    .preset-btn:hover {
+      border-color: #cccccc;
+      background: #eeeeee;
+    }
+
+    .error-msg {
+      display: none;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--color-danger);
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      border-radius: 4px;
+      padding: 6px 9px;
+    }
+
+    .error-msg.visible {
+      display: block;
+    }
+
+    .action-bar {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+      padding-top: 2px;
+    }
+
+    .btn-primary {
+      appearance: none;
+      border: none;
+      background: var(--color-ink);
+      color: var(--color-white);
+      font-family: var(--font-tight);
+      font-weight: 700;
+      font-size: 14px;
+      height: 40px;
+      padding: 0 18px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background-color 0.2s, opacity 0.2s;
+    }
+
+    .btn-primary:hover {
+      background: #000000;
+    }
+
+    .btn-secondary {
+      appearance: none;
+      border: 1px solid var(--color-edge);
+      background: var(--color-white);
+      color: var(--color-ink);
+      font-family: var(--font-tight);
+      font-weight: 600;
+      font-size: 13.5px;
+      height: 40px;
+      padding: 0 16px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background-color 0.2s, border-color 0.2s;
+    }
+
+    .btn-secondary:hover {
+      background: #f5f5f5;
+      border-color: #d4d4d4;
+    }
+
+    @media (max-width: 1020px) {
+      .app-shell {
+        height: auto;
+        min-height: 100dvh;
+      }
+
+      .workspace {
+        grid-template-columns: 1fr;
+        grid-template-rows: 420px auto;
+      }
+
+      .telemetry-card {
+        min-height: 310px;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .topbar {
+        grid-template-columns: auto 1fr;
+        height: auto;
+        padding: 8px 12px;
+      }
+
+      .brand-tag {
+        display: none;
+      }
+
+      .mode-tabs {
+        grid-column: 1 / -1;
+        justify-self: start;
+      }
+
+      .status-wrap {
+        grid-column: 2;
+        grid-row: 1;
+      }
+
+      .metrics-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .metric-cell:nth-child(2) {
+        border-right: none;
+      }
+
+      .metric-cell:nth-child(1),
+      .metric-cell:nth-child(2) {
+        border-bottom: 1px solid var(--color-rule);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span>03 · İntegral İnişi</span>
+        <span class="brand-tag">Riemann &amp; Belirli İntegral</span>
+      </div>
+
+      <nav class="mode-tabs" role="tablist" aria-label="Kademe Seçimi">
+        <button class="mode-tab active" data-mode="explore" role="tab" aria-selected="true">1 Keşif</button>
+        <button class="mode-tab" data-mode="master" role="tab" aria-selected="false">2 AYT Usta</button>
+        <button class="mode-tab" data-mode="sandbox" role="tab" aria-selected="false">3 Denklem</button>
+      </nav>
+
+      <div class="status-wrap">
+        <div class="status-badge" id="statusBadge" data-state="ready">
+          <span class="status-dot"></span>
+          <span id="statusText">Hazır</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <!-- Sol/Merkez: 3B Three.js Krater ve Roket Sahnesi -->
+      <section class="stage-panel" aria-label="3B Roket İniş Sahnesi">
+        <div id="threeContainer"></div>
+
+        <div class="stage-hud">
+          <div class="hud-chip">
+            <span class="hud-label">Zaman t</span>
+            <span class="hud-val" id="hudTime">0.00 s</span>
+          </div>
+          <div class="hud-chip">
+            <span class="hud-label">Yükseklik h</span>
+            <span class="hud-val" id="hudHeight">80.00 m</span>
+          </div>
+          <div class="hud-chip">
+            <span class="hud-label">Hız v(t)</span>
+            <span class="hud-val" id="hudVel">-20.00 m/s</span>
+          </div>
+          <div class="hud-chip">
+            <span class="hud-label">İvme a(t)</span>
+            <span class="hud-val" id="hudAcc">2.50 m/s²</span>
+          </div>
+        </div>
+
+        <div class="stage-result-strip" id="stageResultStrip"></div>
+
+        <div class="stage-actions">
+          <button class="stage-btn" id="camFollowBtn" type="button">Takip Kamerası</button>
+          <button class="stage-btn" id="camResetBtn" type="button">Kamera Sıfırla</button>
+        </div>
+      </section>
+
+      <!-- Sağ Kolon: 2B Telemetri + Kontroller -->
+      <aside class="side-panel">
+        <section class="card telemetry-card" aria-label="2B Senkronize Telemetri ve Riemann Alanı">
+          <div class="card-header">
+            <span class="card-title">Senkronize a(t) → v(t) → h(t) Telemetri</span>
+            <div class="legend-inline">
+              <span class="legend-item"><span class="swatch" style="background:#10b981;"></span>+Alan</span>
+              <span class="legend-item"><span class="swatch" style="background:#f97316;"></span>−Alan</span>
+              <span class="legend-item" id="legendRiemann"><span class="swatch" style="background:#0275fd;"></span>Riemann</span>
+            </div>
+          </div>
+
+          <div class="metrics-grid">
+            <div class="metric-cell">
+              <div class="metric-label">Net Değişim ∫v dt</div>
+              <div class="metric-value" id="metNet">-80.00 m</div>
+              <div class="metric-sub" id="metNetSub">Riemann: -93.33 m</div>
+            </div>
+            <div class="metric-cell">
+              <div class="metric-label">Toplam Yol ∫|v| dt</div>
+              <div class="metric-value" id="metPath">80.00 m</div>
+              <div class="metric-sub" id="metPathSub">Ekstra: 0.00 m</div>
+            </div>
+            <div class="metric-cell">
+              <div class="metric-label" id="metErrLabel">Riemann Hatası</div>
+              <div class="metric-value" id="metErr">13.33 m</div>
+              <div class="metric-sub" id="metErrSub">n = 6 (Sol)</div>
+            </div>
+            <div class="metric-cell">
+              <div class="metric-label">İniş Hızı v(T)</div>
+              <div class="metric-value" id="metEndV">0.00 m/s</div>
+              <div class="metric-sub" id="metEndH">h(T) = 0.00 m</div>
+            </div>
+          </div>
+
+          <div class="canvas-wrap">
+            <canvas id="telemetryCanvas"></canvas>
+          </div>
+        </section>
+
+        <section class="card controls-card" aria-label="Simülasyon Kontrolleri">
+          <!-- Bölüm 1: Keşif -->
+          <div class="mode-section active" id="ctrlExplore">
+            <div class="formula-box">
+              <div class="formula-math" id="exploreFormulaText">v(t) = 0.00·t² + 2.50·t − 20.00</div>
+              <div class="formula-sub">h₀ = 80 m · Süre T = 8 s · Hedef: ∫₀⁸ v(t) dt = −80 m ve v(8) = 0</div>
+            </div>
+
+            <div class="slider-row">
+              <label class="slider-label" for="slV0">Başlangıç Hızı v₀</label>
+              <input id="slV0" type="range" min="-30" max="-10" step="0.5" value="-20" />
+              <span class="slider-val" id="valV0">-20.0 m/s</span>
+            </div>
+
+            <div class="slider-row">
+              <label class="slider-label" for="slA">Karesel İtki a</label>
+              <input id="slA" type="range" min="-0.6" max="0.6" step="0.025" value="0" />
+              <span class="slider-val" id="valA">0.000</span>
+            </div>
+
+            <div class="slider-row">
+              <label class="slider-label" for="slB">Doğrusal İvme b</label>
+              <input id="slB" type="range" min="0" max="8" step="0.1" value="2.5" />
+              <span class="slider-val" id="valB">2.50</span>
+            </div>
+
+            <div class="slider-row">
+              <label class="slider-label" for="slN">Riemann Dilimi n</label>
+              <input id="slN" type="range" min="2" max="64" step="1" value="6" />
+              <span class="slider-val" id="valN">6</span>
+            </div>
+
+            <div class="method-row">
+              <span class="slider-label">Riemann Örneklemesi</span>
+              <div class="seg-group" role="group" aria-label="Riemann Yöntemi">
+                <button class="seg-btn active" data-riemann="left" type="button">Sol</button>
+                <button class="seg-btn" data-riemann="mid" type="button">Orta</button>
+                <button class="seg-btn" data-riemann="right" type="button">Sağ</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bölüm 2: AYT Usta -->
+          <div class="mode-section" id="ctrlMaster">
+            <div class="formula-box">
+              <div class="formula-math">h₀ = 72 m · T = 6 s · v(t) = a·t² − 6a·t + d</div>
+              <div class="formula-sub">Önizleme kapalı. t = 6 s anında v(6) = 0 m/s ve h(6) = 0 m için (a, d) çiftini hesaplayın.</div>
+            </div>
+
+            <div class="input-pair">
+              <div class="field">
+                <label class="field-label" for="inMasterA">Katsayı a</label>
+                <input class="num-input" id="inMasterA" type="number" step="0.1" value="1" />
+              </div>
+              <div class="field">
+                <label class="field-label" for="inMasterD">Sabit Terim d (m/s)</label>
+                <input class="num-input" id="inMasterD" type="number" step="0.5" value="-2" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Bölüm 3: Denklem Sandbox -->
+          <div class="mode-section" id="ctrlSandbox">
+            <div class="field">
+              <label class="field-label" for="inExpr">Hız Fonksiyonu v(t)</label>
+              <input class="text-input" id="inExpr" type="text" value="-20 + 2.5*t" spellcheck="false" autocomplete="off" />
+            </div>
+
+            <div class="preset-row">
+              <span class="preset-label">Örnekler:</span>
+              <button class="preset-btn" data-expr="-20 + 2.5*t" data-h0="80" data-t="8" type="button">Doğrusal</button>
+              <button class="preset-btn" data-expr="2*t^2 - 14*t + 12" data-h0="36" data-t="6" type="button">Salınımlı</button>
+              <button class="preset-btn" data-expr="-20*e^(-0.25*t)" data-h0="69.2" data-t="8" type="button">Üstel</button>
+            </div>
+
+            <div class="input-pair">
+              <div class="field">
+                <label class="field-label" for="inSandboxH0">Başlangıç h₀ (m)</label>
+                <input class="num-input" id="inSandboxH0" type="number" min="5" max="200" step="1" value="80" />
+              </div>
+              <div class="field">
+                <label class="field-label" for="inSandboxT">İniş Süresi T (s)</label>
+                <input class="num-input" id="inSandboxT" type="number" min="1" max="30" step="0.5" value="8" />
+              </div>
+            </div>
+
+            <div class="error-msg" id="sandboxError" role="alert"></div>
+          </div>
+
+          <div class="action-bar">
+            <button class="btn-primary" id="startBtn" type="button">İnişi Başlat</button>
+            <button class="btn-secondary" id="resetBtn" type="button">Sıfırla</button>
+          </div>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <script type="module">
+    import * as THREE from "three";
+    import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+    /* ============================================================
+       1. GÜVENLİ TOKEN TABANLI MATEMATİK İFADE AYRIŞTIRICISI
+       eval() veya new Function() içermez.
+       Destek: + - * / ^, (), t, x, e, pi, sin, cos, tan, abs, sqrt, ln, log, exp, örtük çarpma
+       ============================================================ */
+    const SafeMathParser = (() => {
+      const CONSTANTS = {
+        e: Math.E,
+        pi: Math.PI
+      };
+
+      const FUNCTIONS = {
+        sin: Math.sin,
+        cos: Math.cos,
+        tan: Math.tan,
+        abs: Math.abs,
+        sqrt: Math.sqrt,
+        ln: Math.log,
+        log: Math.log10,
+        exp: Math.exp
+      };
+
+      function tokenize(raw) {
+        const input = String(raw || "").trim();
+        if (!input) {
+          throw new Error("İfade boş olamaz.");
+        }
+
+        const tokens = [];
+        let i = 0;
+
+        while (i < input.length) {
+          const ch = input[i];
+          if (/\s/.test(ch)) {
+            i++;
+            continue;
+          }
+
+          if (/[0-9.]/.test(ch)) {
+            let numStr = "";
+            let dots = 0;
+            while (i < input.length && /[0-9.]/.test(input[i])) {
+              if (input[i] === ".") {
+                dots++;
+                if (dots > 1) throw new Error("Geçersiz ondalık sayı biçimi.");
+              }
+              numStr += input[i++];
+            }
+            if (numStr === ".") throw new Error("Geçersiz nokta kullanımı.");
+            const value = Number(numStr);
+            if (!Number.isFinite(value)) throw new Error("Sayı sınırı aşıldı.");
+            tokens.push({ type: "number", value });
+            continue;
+          }
+
+          if (/[a-zA-Z]/.test(ch)) {
+            let word = "";
+            while (i < input.length && /[a-zA-Z]/.test(input[i])) {
+              word += input[i++];
+            }
+            const lower = word.toLowerCase();
+            if (lower in FUNCTIONS) {
+              tokens.push({ type: "func", name: lower });
+            } else if (lower in CONSTANTS) {
+              tokens.push({ type: "const", name: lower, value: CONSTANTS[lower] });
+            } else if (lower === "t" || lower === "x") {
+              tokens.push({ type: "var", name: "t" });
+            } else {
+              // Örn. "et" veya "pi" yanında bitişik değişken/fonksiyon kontrolü yerine net beyaz liste
+              throw new Error(`Tanınmayan sembol: "${word}"`);
+            }
+            continue;
+          }
+
+          if (ch === "+" || ch === "-" || ch === "*" || ch === "/" || ch === "^") {
+            tokens.push({ type: "op", value: ch });
+            i++;
+            continue;
+          }
+
+          if (ch === "(") {
+            tokens.push({ type: "lparen" });
+            i++;
+            continue;
+          }
+
+          if (ch === ")") {
+            tokens.push({ type: "rparen" });
+            i++;
+            continue;
+          }
+
+          throw new Error(`Desteklenmeyen karakter: "${ch}"`);
+        }
+
+        // Örtük çarpma (2t, 3(t-1), (t+1)(t-1), t sin(t), 2pi) ekle
+        const withImplicit = [];
+        for (let idx = 0; idx < tokens.length; idx++) {
+          const curr = tokens[idx];
+          if (idx > 0) {
+            const prev = tokens[idx - 1];
+            const prevEndsAtom =
+              prev.type === "number" ||
+              prev.type === "const" ||
+              prev.type === "var" ||
+              prev.type === "rparen";
+            const currStartsAtom =
+              curr.type === "number" ||
+              curr.type === "const" ||
+              curr.type === "var" ||
+              curr.type === "func" ||
+              curr.type === "lparen";
+            if (prevEndsAtom && currStartsAtom) {
+              withImplicit.push({ type: "op", value: "*" });
+            }
+          }
+          withImplicit.push(curr);
+        }
+
+        return withImplicit;
+      }
+
+      function compile(raw) {
+        const tokens = tokenize(raw);
+        let pos = 0;
+
+        function peek() {
+          return tokens[pos] || null;
+        }
+
+        function consume() {
+          return tokens[pos++] || null;
+        }
+
+        function parseExpression() {
+          let node = parseTerm();
+          while (peek() && peek().type === "op" && (peek().value === "+" || peek().value === "-")) {
+            const op = consume().value;
+            const right = parseTerm();
+            node = { type: "bin", op, left: node, right };
+          }
+          return node;
+        }
+
+        function parseTerm() {
+          let node = parseUnary();
+          while (peek() && peek().type === "op" && (peek().value === "*" || peek().value === "/")) {
+            const op = consume().value;
+            const right = parseUnary();
+            node = { type: "bin", op, left: node, right };
+          }
+          return node;
+        }
+
+        // Tekli - işareti üs almadan düşük öncelikli: -t^2 => -(t^2)
+        function parseUnary() {
+          if (peek() && peek().type === "op" && (peek().value === "+" || peek().value === "-")) {
+            const op = consume().value;
+            const arg = parseUnary();
+            return op === "+" ? arg : { type: "neg", arg };
+          }
+          return parsePower();
+        }
+
+        function parsePower() {
+          const base = parsePrimary();
+          if (peek() && peek().type === "op" && peek().value === "^") {
+            consume();
+            const exp = parseUnary();
+            return { type: "bin", op: "^", left: base, right: exp };
+          }
+          return base;
+        }
+
+        function parsePrimary() {
+          const tok = peek();
+          if (!tok) throw new Error("Beklenmeyen ifade sonu.");
+
+          if (tok.type === "number" || tok.type === "const") {
+            consume();
+            return { type: "lit", value: tok.value };
+          }
+
+          if (tok.type === "var") {
+            consume();
+            return { type: "var" };
+          }
+
+          if (tok.type === "func") {
+            consume();
+            if (!peek() || peek().type !== "lparen") {
+              throw new Error(`"${tok.name}" fonksiyonundan sonra '(' bekleniyor.`);
+            }
+            consume();
+            const arg = parseExpression();
+            if (!peek() || peek().type !== "rparen") {
+              throw new Error(`"${tok.name}(" için kapanış ')' eksik.`);
+            }
+            consume();
+            return { type: "call", name: tok.name, arg };
+          }
+
+          if (tok.type === "lparen") {
+            consume();
+            const expr = parseExpression();
+            if (!peek() || peek().type !== "rparen") {
+              throw new Error("Kapanış parantezi ')' eksik.");
+            }
+            consume();
+            return expr;
+          }
+
+          throw new Error("Beklenmeyen ifade öğesi.");
+        }
+
+        const ast = parseExpression();
+        if (pos < tokens.length) {
+          throw new Error("İfade sonunda fazladan karakterler var.");
+        }
+
+        function evaluateNode(node, t) {
+          switch (node.type) {
+            case "lit":
+              return node.value;
+            case "var":
+              return t;
+            case "neg":
+              return -evaluateNode(node.arg, t);
+            case "call": {
+              const v = evaluateNode(node.arg, t);
+              const res = FUNCTIONS[node.name](v);
+              return res;
+            }
+            case "bin": {
+              const l = evaluateNode(node.left, t);
+              const r = evaluateNode(node.right, t);
+              switch (node.op) {
+                case "+": return l + r;
+                case "-": return l - r;
+                case "*": return l * r;
+                case "/": return r === 0 ? NaN : l / r;
+                case "^": return Math.pow(l, r);
+              }
+            }
+          }
+          return NaN;
+        }
+
+        return (t) => evaluateNode(ast, t);
+      }
+
+      return { compile };
+    })();
+
+    /* ============================================================
+       2. UYGULAMA DURUMU VE MATEMATİKSEL FİZİK MOTORU
+       ============================================================ */
+    const state = {
+      mode: "explore", // "explore" | "master" | "sandbox"
+      explore: {
+        v0: -20,
+        a: 0,
+        b: 2.5,
+        n: 6,
+        riemannType: "left" // "left" | "mid" | "right"
+      },
+      master: {
+        a: 1,
+        d: -2,
+        revealed: false
+      },
+      sandbox: {
+        expr: "-20 + 2.5*t",
+        h0: 80,
+        T: 8,
+        fn: null,
+        error: null
+      },
+      sim: {
+        status: "ready", // "ready" | "running" | "landed" | "crashed" | "stranded"
+        t: 0,
+        lastTs: 0,
+        impactTime: null,
+        impactHeight: null,
+        impactVel: null,
+        outcomeMessage: "",
+        lastPulseIndex: -1,
+        crashTiltAxis: new THREE.Vector3(0.7, 0, 0.7).normalize(),
+        crashTiltAngle: 0
+      },
+      cameraFollow: false,
+      profile: null
+    };
+
+    function formatSigned(val, decimals = 2) {
+      const sign = val >= 0 ? "+" : "−";
+      return `${sign} ${Math.abs(val).toFixed(decimals)}`;
+    }
+
+    function buildProfile() {
+      let h0 = 80;
+      let T = 8;
+      let vFn;
+      let aFn;
+      let useRiemannFlight = false;
+      let n = 6;
+      let riemannType = "left";
+
+      if (state.mode === "explore") {
+        h0 = 80;
+        T = 8;
+        const { v0, a, b } = state.explore;
+        n = state.explore.n;
+        riemannType = state.explore.riemannType;
+        useRiemannFlight = true;
+        vFn = (t) => a * t * t + b * t + v0;
+        aFn = (t) => 2 * a * t + b;
+      } else if (state.mode === "master") {
+        h0 = 72;
+        T = 6;
+        const { a, d } = state.master;
+        vFn = (t) => a * t * t - 6 * a * t + d;
+        aFn = (t) => 2 * a * t - 6 * a;
+      } else {
+        h0 = clampNumber(state.sandbox.h0, 5, 200, 80);
+        T = clampNumber(state.sandbox.T, 1, 30, 8);
+        const compiled = state.sandbox.fn;
+        if (!compiled) return null;
+        vFn = compiled;
+        const eps = Math.max(1e-4, T * 1e-4);
+        aFn = (t) => {
+          const t0 = Math.max(0, t - eps);
+          const t1 = Math.min(T, t + eps);
+          if (t1 === t0) return 0;
+          return (vFn(t1) - vFn(t0)) / (t1 - t0);
+        };
+      }
+
+      // Yüksek çözünürlüklü kümülatif yamuk integrali
+      const STEPS = 720;
+      const dt = T / STEPS;
+      const tArr = new Float64Array(STEPS + 1);
+      const vArr = new Float64Array(STEPS + 1);
+      const aArr = new Float64Array(STEPS + 1);
+      const hArr = new Float64Array(STEPS + 1);
+      const pathArr = new Float64Array(STEPS + 1);
+
+      let valid = true;
+      for (let i = 0; i <= STEPS; i++) {
+        const t = (i / STEPS) * T;
+        const v = vFn(t);
+        const a = aFn(t);
+        if (!Number.isFinite(v) || !Number.isFinite(a) || Math.abs(v) > 5000) {
+          valid = false;
+          break;
+        }
+        tArr[i] = t;
+        vArr[i] = v;
+        aArr[i] = a;
+      }
+
+      if (!valid) {
+        return { valid: false, error: "Fonksiyon tanım aralığında tanımsız veya aşırı büyük değer üretiyor." };
+      }
+
+      hArr[0] = h0;
+      pathArr[0] = 0;
+      for (let i = 1; i <= STEPS; i++) {
+        const v0 = vArr[i - 1];
+        const v1 = vArr[i];
+        hArr[i] = hArr[i - 1] + 0.5 * (v0 + v1) * dt;
+        // Kök geçişini hassas hesapla (|v| integrali)
+        if ((v0 >= 0 && v1 >= 0) || (v0 <= 0 && v1 <= 0)) {
+          pathArr[i] = pathArr[i - 1] + 0.5 * (Math.abs(v0) + Math.abs(v1)) * dt;
+        } else {
+          const frac = Math.abs(v0) / (Math.abs(v0) + Math.abs(v1));
+          const dt1 = frac * dt;
+          const dt2 = (1 - frac) * dt;
+          pathArr[i] = pathArr[i - 1] + 0.5 * Math.abs(v0) * dt1 + 0.5 * Math.abs(v1) * dt2;
+        }
+      }
+
+      // Riemann dikdörtgenleri (Explore modunda veya tüm modlarda hesaplanır; çizim Explore'a özel)
+      const riemannStep = T / n;
+      const rects = [];
+      let rNet = 0;
+      let rPath = 0;
+      const rHNodes = [h0];
+      for (let i = 0; i < n; i++) {
+        const tStart = i * riemannStep;
+        const tEnd = (i + 1) * riemannStep;
+        let tSample = tStart;
+        if (riemannType === "mid") tSample = tStart + riemannStep * 0.5;
+        else if (riemannType === "right") tSample = tEnd;
+        const vSample = vFn(tSample);
+        rects.push({ tStart, tEnd, tSample, v: vSample });
+        rNet += vSample * riemannStep;
+        rPath += Math.abs(vSample) * riemannStep;
+        rHNodes.push(h0 + rNet);
+      }
+
+      // İnterpolasyon yardımcıları
+      function sampleContinuous(t) {
+        const clamped = Math.max(0, Math.min(T, t));
+        const pos = (clamped / T) * STEPS;
+        const idx = Math.min(STEPS - 1, Math.floor(pos));
+        const f = pos - idx;
+        return {
+          t: clamped,
+          v: vArr[idx] + (vArr[idx + 1] - vArr[idx]) * f,
+          a: aArr[idx] + (aArr[idx + 1] - aArr[idx]) * f,
+          h: hArr[idx] + (hArr[idx + 1] - hArr[idx]) * f,
+          path: pathArr[idx] + (pathArr[idx + 1] - pathArr[idx]) * f
+        };
+      }
+
+      function sampleRiemann(t) {
+        const clamped = Math.max(0, Math.min(T, t));
+        let idx = Math.floor(clamped / riemannStep);
+        if (idx >= n) idx = n - 1;
+        const rect = rects[idx];
+        const localDt = clamped - rect.tStart;
+        const h = rHNodes[idx] + rect.v * localDt;
+        const prevH = rHNodes[idx];
+        // Darbe büyüklüğü (bir önceki dilim hızı ile şimdiki arasındaki fark)
+        const prevV = idx > 0 ? rects[idx - 1].v : rect.v;
+        return {
+          t: clamped,
+          idx,
+          v: rect.v,
+          a: idx === 0 ? 0 : (rect.v - prevV) / riemannStep,
+          h,
+          prevH
+        };
+      }
+
+      // İlk temas anını (h <= 0) bul
+      let impactTime = null;
+      let impactVel = null;
+      if (useRiemannFlight) {
+        for (let i = 0; i < n; i++) {
+          const hStart = rHNodes[i];
+          const hEnd = rHNodes[i + 1];
+          const v = rects[i].v;
+          if (hStart > 0 && hEnd <= 0 && v < 0) {
+            const dtHit = -hStart / v;
+            impactTime = rects[i].tStart + dtHit;
+            impactVel = v;
+            break;
+          }
+        }
+      } else {
+        for (let i = 1; i <= STEPS; i++) {
+          if (hArr[i - 1] > 0 && hArr[i] <= 0) {
+            const frac = hArr[i - 1] / (hArr[i - 1] - hArr[i]);
+            impactTime = tArr[i - 1] + frac * dt;
+            impactVel = vArr[i - 1] + frac * (vArr[i] - vArr[i - 1]);
+            break;
+          }
+        }
+      }
+
+      const netDisp = hArr[STEPS] - h0;
+      const totalPath = pathArr[STEPS];
+      const extraPath = Math.max(0, totalPath - Math.abs(netDisp));
+      const endH = hArr[STEPS];
+      const endV = vArr[STEPS];
+      const riemannErr = Math.abs(rNet - netDisp);
+
+      return {
+        valid: true,
+        h0,
+        T,
+        STEPS,
+        tArr,
+        vArr,
+        aArr,
+        hArr,
+        pathArr,
+        useRiemannFlight,
+        n,
+        riemannType,
+        riemannStep,
+        rects,
+        rHNodes,
+        rNet,
+        rPath,
+        riemannErr,
+        netDisp,
+        totalPath,
+        extraPath,
+        endH,
+        endV,
+        impactTime,
+        impactVel,
+        sampleContinuous,
+        sampleRiemann
+      };
+    }
+
+    function clampNumber(v, min, max, fallback) {
+      const n = Number(v);
+      if (!Number.isFinite(n)) return fallback;
+      return Math.max(min, Math.min(max, n));
+    }
+
+    /* ============================================================
+       3. 3B THREE.JS KRATER & ROKET SAHNESİ
+       ============================================================ */
+    const threeContainer = document.getElementById("threeContainer");
+    const SCALE_Y = 0.5; // 1 metre = 0.5 Three.js birimi (120m => 60 birim)
+    let scene, camera, renderer, controls;
+    let landerGroup, flameCone, flameInner, thrustLight, altimeterLine, ghostRing, padRingMat;
+    let particleSystem, particlePositions, particleColors, particleData;
+    const PARTICLE_COUNT = 180;
+    let webglReady = false;
+
+    function createAltitudeLabelSprite(text) {
+      const c = document.createElement("canvas");
+      c.width = 128;
+      c.height = 48;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = "rgba(20, 20, 20, 0.78)";
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.2)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(6, 6, 116, 36, 6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#e5e7eb";
+      ctx.font = "600 22px Inter, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(text, 64, 25);
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      const mat = new THREE.SpriteMaterial({ map: tex, transparent: true });
+      const sprite = new THREE.Sprite(mat);
+      sprite.scale.set(5.4, 2.0, 1);
+      return sprite;
+    }
+
+    function initThree() {
+      try {
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x141414);
+        scene.fog = new THREE.FogExp2(0x141414, 0.0042);
+
+        const w = threeContainer.clientWidth || 640;
+        const h = threeContainer.clientHeight || 480;
+        camera = new THREE.PerspectiveCamera(44, w / h, 0.5, 450);
+        camera.position.set(36, 32, 58);
+
+        renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+        renderer.setSize(w, h);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.05;
+        threeContainer.appendChild(renderer.domElement);
+
+        controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.06;
+        controls.target.set(0, 18, 0);
+        controls.minDistance = 12;
+        controls.maxDistance = 135;
+        controls.maxPolarAngle = Math.PI * 0.488;
+        controls.update();
+
+        // Işıklar
+        const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x27272a, 0.85);
+        scene.add(hemiLight);
+
+        const dirLight = new THREE.DirectionalLight(0xfff7ed, 2.2);
+        dirLight.position.set(38, 65, 32);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.set(1024, 1024);
+        dirLight.shadow.camera.near = 10;
+        dirLight.shadow.camera.far = 180;
+        const d = 48;
+        dirLight.shadow.camera.left = -d;
+        dirLight.shadow.camera.right = d;
+        dirLight.shadow.camera.top = d;
+        dirLight.shadow.camera.bottom = -d;
+        scene.add(dirLight);
+
+        const rimLight = new THREE.DirectionalLight(0x60a5fa, 0.55);
+        rimLight.position.set(-40, 28, -35);
+        scene.add(rimLight);
+
+        // Krater Yüzeyi
+        const terrainGeo = new THREE.PlaneGeometry(200, 200, 96, 96);
+        terrainGeo.rotateX(-Math.PI / 2);
+        const posAttr = terrainGeo.attributes.position;
+        for (let i = 0; i < posAttr.count; i++) {
+          const x = posAttr.getX(i);
+          const z = posAttr.getZ(i);
+          const r = Math.hypot(x, z);
+          let y = 0;
+          if (r > 9.5) {
+            const t = Math.min(1, (r - 9.5) / 28);
+            const craterRim = Math.exp(-Math.pow((r - 36) / 14, 2)) * 5.8;
+            const noise =
+              Math.sin(x * 0.14) * Math.cos(z * 0.14) * 1.1 +
+              Math.sin((x + z) * 0.31) * 0.45 +
+              Math.cos(x * 0.52 - z * 0.41) * 0.2;
+            y = (craterRim + noise * t) * Math.min(1, (r - 9.5) / 8);
+          }
+          posAttr.setY(i, y);
+        }
+        terrainGeo.computeVertexNormals();
+
+        const terrainMat = new THREE.MeshStandardMaterial({
+          color: 0x26272c,
+          roughness: 0.94,
+          metalness: 0.06,
+          flatShading: true
+        });
+        const terrain = new THREE.Mesh(terrainGeo, terrainMat);
+        terrain.receiveShadow = true;
+        scene.add(terrain);
+
+        // İniş Pisti
+        const padBase = new THREE.Mesh(
+          new THREE.CylinderGeometry(8.5, 9.2, 0.35, 32),
+          new THREE.MeshStandardMaterial({ color: 0x33363f, roughness: 0.72, metalness: 0.3 })
+        );
+        padBase.position.y = 0.08;
+        padBase.receiveShadow = true;
+        scene.add(padBase);
+
+        padRingMat = new THREE.MeshBasicMaterial({ color: 0x0275fd });
+        const targetRing = new THREE.Mesh(new THREE.RingGeometry(4.4, 4.85, 48), padRingMat);
+        targetRing.rotation.x = -Math.PI / 2;
+        targetRing.position.y = 0.27;
+        scene.add(targetRing);
+
+        const crossBarGeo = new THREE.BoxGeometry(3.2, 0.03, 0.22);
+        const crossMat = new THREE.MeshBasicMaterial({ color: 0x9ca3af });
+        const cross1 = new THREE.Mesh(crossBarGeo, crossMat);
+        cross1.position.y = 0.27;
+        const cross2 = new THREE.Mesh(crossBarGeo, crossMat);
+        cross2.rotation.y = Math.PI / 2;
+        cross2.position.y = 0.27;
+        scene.add(cross1, cross2);
+
+        // 4 Pist Köşe İşaret Işığı
+        for (let i = 0; i < 4; i++) {
+          const ang = (i * Math.PI) / 2 + Math.PI / 4;
+          const beacon = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.24, 0.3, 0.5, 12),
+            new THREE.MeshStandardMaterial({ color: 0x52525b, emissive: 0xf59e0b, emissiveIntensity: 0.85 })
+          );
+          beacon.position.set(Math.cos(ang) * 7.5, 0.4, Math.sin(ang) * 7.5);
+          scene.add(beacon);
+        }
+
+        // Dikey Yükseklik İşaretçileri (0m – 120m)
+        const towerX = -13.5;
+        const towerZ = -7.5;
+        const towerHeight = 120 * SCALE_Y;
+        const mast = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.14, 0.18, towerHeight, 10),
+          new THREE.MeshStandardMaterial({ color: 0x52525b, metalness: 0.5, roughness: 0.5 })
+        );
+        mast.position.set(towerX, towerHeight / 2, towerZ);
+        scene.add(mast);
+
+        for (let m = 0; m <= 120; m += 20) {
+          const y = m * SCALE_Y + 0.25;
+          const tick = new THREE.Mesh(
+            new THREE.BoxGeometry(2.6, 0.09, 0.09),
+            new THREE.MeshBasicMaterial({ color: m === 0 ? 0xf97316 : 0x71717a })
+          );
+          tick.position.set(towerX + 1.3, y, towerZ);
+          scene.add(tick);
+
+          // İniş ekseni etrafında ince referans halkası (80m ve 0m hariç silik)
+          if (m > 0) {
+            const refRing = new THREE.Mesh(
+              new THREE.RingGeometry(4.95, 5.02, 48),
+              new THREE.MeshBasicMaterial({
+                color: 0xffffff,
+                transparent: true,
+                opacity: m === 80 ? 0.16 : 0.06,
+                side: THREE.DoubleSide
+              })
+            );
+            refRing.rotation.x = -Math.PI / 2;
+            refRing.position.y = y;
+            scene.add(refRing);
+          }
+
+          const sprite = createAltitudeLabelSprite(`${m}m`);
+          sprite.position.set(towerX - 3.0, y, towerZ);
+          scene.add(sprite);
+        }
+
+        // 3B Roket / İniş Modülü
+        landerGroup = new THREE.Group();
+        const bodyMat = new THREE.MeshStandardMaterial({ color: 0xe5e7eb, metalness: 0.55, roughness: 0.35 });
+        const darkMat = new THREE.MeshStandardMaterial({ color: 0x27272a, metalness: 0.65, roughness: 0.42 });
+        const goldMat = new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.72, roughness: 0.28 });
+
+        // Alt İtki Kısmı (y = 1.1 ile 2.2)
+        const baseStage = new THREE.Mesh(new THREE.CylinderGeometry(1.55, 1.85, 1.3, 8), goldMat);
+        baseStage.position.y = 1.75;
+        baseStage.castShadow = true;
+        landerGroup.add(baseStage);
+
+        // Üst Kabin
+        const cabin = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.45, 1.65, 8), bodyMat);
+        cabin.position.y = 3.22;
+        cabin.castShadow = true;
+        landerGroup.add(cabin);
+
+        // Ön Vizör
+        const visor = new THREE.Mesh(
+          new THREE.BoxGeometry(0.95, 0.52, 0.4),
+          new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.9, roughness: 0.12 })
+        );
+        visor.position.set(0, 3.38, 1.18);
+        landerGroup.add(visor);
+
+        // Anten Direği + Çanak
+        const antenna = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.0, 8), darkMat);
+        antenna.position.set(0.45, 4.45, -0.2);
+        landerGroup.add(antenna);
+
+        const dish = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.22, 16, 1, true), bodyMat);
+        dish.rotation.x = Math.PI * 0.75;
+        dish.position.set(0.45, 4.92, -0.15);
+        landerGroup.add(dish);
+
+        // Motor Nozulu (y = 0.5 ile 1.1)
+        const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.85, 0.78, 16), darkMat);
+        nozzle.position.y = 0.82;
+        nozzle.castShadow = true;
+        landerGroup.add(nozzle);
+
+        // 4 İniş Ayağı (y = 0 temas noktası)
+        for (let i = 0; i < 4; i++) {
+          const ang = (i * Math.PI) / 2 + Math.PI / 4;
+          const legGroup = new THREE.Group();
+          legGroup.rotation.y = ang;
+
+          const upperStrut = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 2.15, 8), darkMat);
+          upperStrut.position.set(1.72, 0.88, 0);
+          upperStrut.rotation.z = -0.56;
+          upperStrut.castShadow = true;
+          legGroup.add(upperStrut);
+
+          const crossStrut = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.3, 8), bodyMat);
+          crossStrut.position.set(1.45, 0.78, 0);
+          crossStrut.rotation.z = 1.1;
+          legGroup.add(crossStrut);
+
+          const footPad = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, 0.14, 14), darkMat);
+          footPad.position.set(2.3, 0.07, 0);
+          footPad.castShadow = true;
+          legGroup.add(footPad);
+
+          landerGroup.add(legGroup);
+        }
+
+        // Alt Motor İtki Alevi
+        const flameGeo = new THREE.ConeGeometry(0.65, 2.8, 16);
+        flameGeo.translate(0, -1.4, 0);
+        flameCone = new THREE.Mesh(
+          flameGeo,
+          new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.82 })
+        );
+        flameCone.position.y = 0.45;
+        flameCone.visible = false;
+        landerGroup.add(flameCone);
+
+        const flameInnerGeo = new THREE.ConeGeometry(0.32, 1.7, 14);
+        flameInnerGeo.translate(0, -0.85, 0);
+        flameInner = new THREE.Mesh(
+          flameInnerGeo,
+          new THREE.MeshBasicMaterial({ color: 0x93c5fd, transparent: true, opacity: 0.92 })
+        );
+        flameInner.position.y = 0.45;
+        flameInner.visible = false;
+        landerGroup.add(flameInner);
+
+        thrustLight = new THREE.PointLight(0xfb923c, 0, 22);
+        thrustLight.position.set(0, 0.3, 0);
+        landerGroup.add(thrustLight);
+
+        landerGroup.position.set(0, 80 * SCALE_Y + 0.25, 0);
+        scene.add(landerGroup);
+
+        // Hayalet Sürekli Yükseklik Halkası (Bölüm 1 karşılaştırma için)
+        ghostRing = new THREE.Mesh(
+          new THREE.TorusGeometry(2.65, 0.055, 8, 40),
+          new THREE.MeshBasicMaterial({ color: 0x0275fd, transparent: true, opacity: 0.65 })
+        );
+        ghostRing.rotation.x = Math.PI / 2;
+        scene.add(ghostRing);
+
+        // Lazer Altimetre Çizgisi (Roket altından zemine)
+        const altGeo = new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(0, 0.25, 0),
+          new THREE.Vector3(0, 40, 0)
+        ]);
+        altimeterLine = new THREE.Line(
+          altGeo,
+          new THREE.LineDashedMaterial({ color: 0x38bdf8, dashSize: 0.7, gapSize: 0.5, transparent: true, opacity: 0.65 })
+        );
+        altimeterLine.computeLineDistances();
+        scene.add(altimeterLine);
+
+        // Partikül Havuzu (Motor egzozu ve çarpma kıvılcımları)
+        const pGeo = new THREE.BufferGeometry();
+        particlePositions = new Float32Array(PARTICLE_COUNT * 3);
+        particleColors = new Float32Array(PARTICLE_COUNT * 3);
+        particleData = [];
+        for (let i = 0; i < PARTICLE_COUNT; i++) {
+          particleData.push({
+            life: 0,
+            maxLife: 1,
+            vx: 0,
+            vy: 0,
+            vz: 0
+          });
+          particlePositions[i * 3 + 1] = -999;
+        }
+        pGeo.setAttribute("position", new THREE.BufferAttribute(particlePositions, 3));
+        pGeo.setAttribute("color", new THREE.BufferAttribute(particleColors, 3));
+
+        const pMat = new THREE.PointsMaterial({
+          size: 0.48,
+          vertexColors: true,
+          transparent: true,
+          opacity: 0.9,
+          depthWrite: false
+        });
+        particleSystem = new THREE.Points(pGeo, pMat);
+        particleSystem.frustumCulled = false;
+        scene.add(particleSystem);
+
+        webglReady = true;
+
+        const ro = new ResizeObserver(() => resizeThree());
+        ro.observe(threeContainer);
+      } catch (err) {
+        webglReady = false;
+        threeContainer.innerHTML =
+          '<div style="color:#d4d4d8;padding:24px;font-size:13px;">3B WebGL sahnesi bu tarayıcı ortamında başlatılamadı.</div>';
+      }
+    }
+
+    function resizeThree() {
+      if (!webglReady || !renderer || !camera) return;
+      const w = threeContainer.clientWidth;
+      const h = threeContainer.clientHeight;
+      if (w <= 0 || h <= 0) return;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    }
+
+    function spawnParticles(count, origin, speedScale, colorHex, upward = false) {
+      if (!webglReady) return;
+      const col = new THREE.Color(colorHex);
+      let spawned = 0;
+      for (let i = 0; i < PARTICLE_COUNT && spawned < count; i++) {
+        const p = particleData[i];
+        if (p.life <= 0) {
+          p.life = 0.35 + Math.random() * 0.45;
+          p.maxLife = p.life;
+          const ang = Math.random() * Math.PI * 2;
+          const spread = (Math.random() * 0.55 + 0.1) * speedScale;
+          p.vx = Math.cos(ang) * spread;
+          p.vz = Math.sin(ang) * spread;
+          p.vy = upward ? (0.4 + Math.random() * 1.1) * speedScale : -(0.8 + Math.random() * 1.4) * speedScale;
+          particlePositions[i * 3] = origin.x + (Math.random() - 0.5) * 0.5;
+          particlePositions[i * 3 + 1] = origin.y;
+          particlePositions[i * 3 + 2] = origin.z + (Math.random() - 0.5) * 0.5;
+          particleColors[i * 3] = col.r;
+          particleColors[i * 3 + 1] = col.g;
+          particleColors[i * 3 + 2] = col.b;
+          spawned++;
+        }
+      }
+    }
+
+    function updateParticles(dt) {
+      if (!webglReady) return;
+      for (let i = 0; i < PARTICLE_COUNT; i++) {
+        const p = particleData[i];
+        if (p.life > 0) {
+          p.life -= dt;
+          if (p.life <= 0) {
+            particlePositions[i * 3 + 1] = -999;
+          } else {
+            particlePositions[i * 3] += p.vx * dt;
+            particlePositions[i * 3 + 1] += p.vy * dt;
+            particlePositions[i * 3 + 2] += p.vz * dt;
+            p.vy -= 4.0 * dt;
+            // Zemin sekmesi
+            if (particlePositions[i * 3 + 1] < 0.3) {
+              particlePositions[i * 3 + 1] = 0.3;
+              p.vy = Math.abs(p.vy) * 0.25;
+              p.vx *= 1.3;
+              p.vz *= 1.3;
+            }
+          }
+        }
+      }
+      particleSystem.geometry.attributes.position.needsUpdate = true;
+      particleSystem.geometry.attributes.color.needsUpdate = true;
+    }
+
+    function clearParticles() {
+      if (!webglReady) return;
+      for (let i = 0; i < PARTICLE_COUNT; i++) {
+        particleData[i].life = 0;
+        particlePositions[i * 3 + 1] = -999;
+      }
+      particleSystem.geometry.attributes.position.needsUpdate = true;
+    }
+
+    function updateThreeScene(dt, telemetry) {
+      if (!webglReady) return;
+      const padTop = 0.25;
+      const yPos = Math.max(0, telemetry.h) * SCALE_Y + padTop;
+
+      landerGroup.position.set(0, yPos, 0);
+
+      // Çarpma savrulma açısı veya dik duruş
+      if (state.sim.status === "crashed") {
+        state.sim.crashTiltAngle = Math.min(1.16, state.sim.crashTiltAngle + dt * 5.2);
+        landerGroup.setRotationFromAxisAngle(state.sim.crashTiltAxis, state.sim.crashTiltAngle);
+        const bounce = Math.abs(Math.sin(state.sim.crashTiltAngle * 3.5)) * 0.28 * Math.max(0, 1 - state.sim.crashTiltAngle);
+        landerGroup.position.y = padTop + bounce;
+      } else {
+        landerGroup.rotation.set(0, 0, 0);
+      }
+
+      // Motor itki görselleştirmesi
+      const firing = state.sim.status === "running";
+      if (firing) {
+        // Ay yerçekimi ~1.62 + roketin ivmesi a(t) pozitifse motor güçlü çalışır
+        const thrustStrength = Math.max(0.18, Math.min(1.75, (telemetry.a + 1.62) / 5.5 + 0.35));
+        const flicker = 0.9 + Math.random() * 0.22;
+        flameCone.visible = true;
+        flameInner.visible = true;
+        flameCone.scale.set(0.85 + thrustStrength * 0.25, thrustStrength * flicker, 0.85 + thrustStrength * 0.25);
+        flameInner.scale.set(0.9, thrustStrength * flicker * 0.95, 0.9);
+        thrustLight.intensity = 2.8 * thrustStrength * flicker;
+
+        if (telemetry.isRiemannPulse) {
+          // Riemann kesikli darbe anında ekstra mavi-turuncu patlama
+          flameCone.material.color.setHex(0x38bdf8);
+          spawnParticles(14, new THREE.Vector3(0, yPos + 0.35, 0), 7.5, 0x38bdf8, false);
+          spawnParticles(10, new THREE.Vector3(0, yPos + 0.35, 0), 6.0, 0xfb923c, false);
+        } else {
+          flameCone.material.color.setHex(0xf97316);
+          spawnParticles(2, new THREE.Vector3(0, yPos + 0.35, 0), 4.2 * thrustStrength, 0xfb923c, false);
+        }
+      } else {
+        flameCone.visible = false;
+        flameInner.visible = false;
+        thrustLight.intensity = 0;
+      }
+
+      // Hayalet sürekli yükseklik halkası (yalnız Keşif modunda görünür)
+      if (state.mode === "explore" && state.profile) {
+        ghostRing.visible = true;
+        ghostRing.position.set(0, Math.max(0, telemetry.contH) * SCALE_Y + padTop + 1.0, 0);
+      } else {
+        ghostRing.visible = false;
+      }
+
+      // Lazer Altimetre
+      const altPos = altimeterLine.geometry.attributes.position;
+      altPos.setXYZ(0, 0, padTop, 0);
+      altPos.setXYZ(1, 0, Math.max(padTop, yPos + 0.2), 0);
+      altPos.needsUpdate = true;
+      altimeterLine.computeLineDistances();
+
+      // Pist durum rengi
+      if (state.sim.status === "crashed") padRingMat.color.setHex(0xdc2626);
+      else if (state.sim.status === "landed") padRingMat.color.setHex(0x10b981);
+      else if (state.sim.status === "stranded") padRingMat.color.setHex(0xd97706);
+      else padRingMat.color.setHex(0x0275fd);
+
+      // Takip kamerası
+      if (state.cameraFollow) {
+        const targetY = Math.max(2.5, yPos + 2.0);
+        controls.target.y += (targetY - controls.target.y) * Math.min(1, dt * 6);
+      }
+
+      updateParticles(dt);
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    function resetCamera() {
+      if (!webglReady) return;
+      state.cameraFollow = false;
+      document.getElementById("camFollowBtn").classList.remove("active");
+      camera.position.set(36, 32, 58);
+      controls.target.set(0, 18, 0);
+      controls.update();
+    }
+
+    /* ============================================================
+       4. 2B SENKRONİZE TELEMETRİ VE RIEMANN ALAN CANVAS'I
+       ============================================================ */
+    const telemetryCanvas = document.getElementById("telemetryCanvas");
+    const tCtx = telemetryCanvas.getContext("2d");
+
+    function setupCanvasResize() {
+      const ro = new ResizeObserver(() => drawTelemetryCanvas());
+      ro.observe(telemetryCanvas.parentElement);
+    }
+
+    function drawTelemetryCanvas() {
+      const wrap = telemetryCanvas.parentElement;
+      const w = wrap.clientWidth;
+      const h = wrap.clientHeight;
+      if (w <= 0 || h <= 0) return;
+
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      if (telemetryCanvas.width !== Math.floor(w * dpr) || telemetryCanvas.height !== Math.floor(h * dpr)) {
+        telemetryCanvas.width = Math.floor(w * dpr);
+        telemetryCanvas.height = Math.floor(h * dpr);
+      }
+
+      tCtx.save();
+      tCtx.scale(dpr, dpr);
+      tCtx.clearRect(0, 0, w, h);
+      tCtx.fillStyle = "#ffffff";
+      tCtx.fillRect(0, 0, w, h);
+
+      const prof = state.profile;
+      if (!prof || !prof.valid) {
+        tCtx.fillStyle = "#dc2626";
+        tCtx.font = "600 13px Inter, sans-serif";
+        tCtx.textAlign = "center";
+        tCtx.fillText(prof?.error || "Geçerli bir hız fonksiyonu girin.", w / 2, h / 2);
+        tCtx.restore();
+        return;
+      }
+
+      const hidePreview = state.mode === "master" && state.sim.status === "ready" && !state.master.revealed;
+      const revealLimitT =
+        state.mode === "master" && state.sim.status === "running"
+          ? state.sim.t
+          : prof.T;
+
+      const padL = 48;
+      const padR = 16;
+      const padT = 10;
+      const padB = 22;
+      const plotW = Math.max(80, w - padL - padR);
+      const totalPlotH = Math.max(120, h - padT - padB);
+      const gap = 12;
+
+      const bandAH = totalPlotH * 0.20;
+      const bandVH = totalPlotH * 0.48;
+      const bandHH = totalPlotH - bandAH - bandVH - gap * 2;
+
+      const topA = padT;
+      const topV = topA + bandAH + gap;
+      const topH = topV + bandVH + gap;
+
+      const toX = (t) => padL + (t / prof.T) * plotW;
+
+      // Aralıklar
+      let aMin = -4, aMax = 8;
+      let vMin = -25, vMax = 10;
+      let hMin = 0, hMax = Math.max(90, prof.h0 * 1.15);
+
+      if (!hidePreview) {
+        let minA = Infinity, maxA = -Infinity;
+        let minV = Infinity, maxV = -Infinity;
+        let minH = 0, maxH = prof.h0;
+        for (let i = 0; i <= prof.STEPS; i++) {
+          if (prof.aArr[i] < minA) minA = prof.aArr[i];
+          if (prof.aArr[i] > maxA) maxA = prof.aArr[i];
+          if (prof.vArr[i] < minV) minV = prof.vArr[i];
+          if (prof.vArr[i] > maxV) maxV = prof.vArr[i];
+          if (prof.hArr[i] < minH) minH = prof.hArr[i];
+          if (prof.hArr[i] > maxH) maxH = prof.hArr[i];
+        }
+        if (prof.useRiemannFlight) {
+          for (const r of prof.rects) {
+            if (r.v < minV) minV = r.v;
+            if (r.v > maxV) maxV = r.v;
+          }
+          for (const hv of prof.rHNodes) {
+            if (hv < minH) minH = hv;
+            if (hv > maxH) maxH = hv;
+          }
+        }
+        aMin = Math.min(0, minA - 1);
+        aMax = Math.max(1, maxA + 1);
+        vMin = Math.min(-2, minV - Math.max(2, (maxV - minV) * 0.12));
+        vMax = Math.max(2, maxV + Math.max(2, (maxV - minV) * 0.12));
+        hMin = Math.min(-5, minH - 2);
+        hMax = Math.max(prof.h0 * 1.08, maxH + 4);
+      } else {
+        aMin = -15; aMax = 15;
+        vMin = -24; vMax = 8;
+        hMin = 0; hMax = 80;
+      }
+
+      const toYA = (val) => topA + bandAH - ((val - aMin) / (aMax - aMin || 1)) * bandAH;
+      const toYV = (val) => topV + bandVH - ((val - vMin) / (vMax - vMin || 1)) * bandVH;
+      const toYH = (val) => topH + bandHH - ((val - hMin) / (hMax - hMin || 1)) * bandHH;
+
+      // Arka plan bant çerçeveleri ve başlık etiketleri
+      const bands = [
+        { top: topA, height: bandAH, label: "a(t) m/s²", zeroY: toYA(0), min: aMin, max: aMax },
+        { top: topV, height: bandVH, label: "v(t) m/s", zeroY: toYV(0), min: vMin, max: vMax },
+        { top: topH, height: bandHH, label: "h(t) m", zeroY: toYH(0), min: hMin, max: hMax }
+      ];
+
+      tCtx.font = "600 10px Inter Tight, Inter, sans-serif";
+      for (const b of bands) {
+        tCtx.fillStyle = "#fafafa";
+        tCtx.fillRect(padL, b.top, plotW, b.height);
+        tCtx.strokeStyle = "#ededed";
+        tCtx.lineWidth = 1;
+        tCtx.strokeRect(padL, b.top, plotW, b.height);
+
+        // Sıfır çizgisi
+        if (b.zeroY >= b.top && b.zeroY <= b.top + b.height) {
+          tCtx.strokeStyle = "#d4d4d8";
+          tCtx.beginPath();
+          tCtx.moveTo(padL, b.zeroY);
+          tCtx.lineTo(padL + plotW, b.zeroY);
+          tCtx.stroke();
+        }
+
+        // Sol eksen etiketi ve min/max
+        tCtx.fillStyle = "#555555";
+        tCtx.textAlign = "right";
+        tCtx.textBaseline = "top";
+        tCtx.fillText(Math.round(b.max).toString(), padL - 6, b.top + 2);
+        tCtx.textBaseline = "bottom";
+        tCtx.fillText(Math.round(b.min).toString(), padL - 6, b.top + b.height - 1);
+
+        tCtx.fillStyle = "#222222";
+        tCtx.textAlign = "left";
+        tCtx.textBaseline = "top";
+        tCtx.fillText(b.label, padL + 6, b.top + 4);
+      }
+
+      // Zaman ekseni işaretçileri
+      tCtx.fillStyle = "#555555";
+      tCtx.font = "500 10px Inter, sans-serif";
+      tCtx.textAlign = "center";
+      tCtx.textBaseline = "top";
+      const tickCount = Math.min(8, Math.max(4, Math.round(prof.T)));
+      for (let i = 0; i <= tickCount; i++) {
+        const tv = (i / tickCount) * prof.T;
+        const x = toX(tv);
+        tCtx.strokeStyle = "#f0f0f0";
+        tCtx.beginPath();
+        tCtx.moveTo(x, topA);
+        tCtx.lineTo(x, topH + bandHH);
+        tCtx.stroke();
+        tCtx.fillText(`${tv.toFixed(1).replace(/\.0$/, "")}s`, x, topH + bandHH + 5);
+      }
+
+      if (hidePreview) {
+        tCtx.fillStyle = "#555555";
+        tCtx.font = "600 12px Inter, sans-serif";
+        tCtx.textAlign = "center";
+        tCtx.textBaseline = "middle";
+        tCtx.fillText("Önizleme gizli — (a, d) değerlerini hesaplayıp Test Et'e basın", padL + plotW / 2, topV + bandVH / 2);
+        tCtx.restore();
+        return;
+      }
+
+      const maxIdx = Math.max(0, Math.min(prof.STEPS, Math.floor((revealLimitT / prof.T) * prof.STEPS)));
+
+      // 1. v(t) Pozitif (Yeşil) ve Negatif (Turuncu) Alan Dolguları
+      const vZeroY = toYV(0);
+      for (let i = 0; i < maxIdx; i++) {
+        const x0 = toX(prof.tArr[i]);
+        const x1 = toX(prof.tArr[i + 1]);
+        const v0 = prof.vArr[i];
+        const v1 = prof.vArr[i + 1];
+        const y0 = toYV(v0);
+        const y1 = toYV(v1);
+
+        if ((v0 >= 0 && v1 >= 0) || (v0 <= 0 && v1 <= 0)) {
+          const isPos = v0 >= 0 && v1 >= 0;
+          tCtx.fillStyle = isPos ? "rgba(16, 185, 129, 0.22)" : "rgba(249, 115, 22, 0.22)";
+          tCtx.beginPath();
+          tCtx.moveTo(x0, vZeroY);
+          tCtx.lineTo(x0, y0);
+          tCtx.lineTo(x1, y1);
+          tCtx.lineTo(x1, vZeroY);
+          tCtx.closePath();
+          tCtx.fill();
+        } else {
+          const frac = Math.abs(v0) / (Math.abs(v0) + Math.abs(v1));
+          const xm = x0 + (x1 - x0) * frac;
+          tCtx.fillStyle = v0 >= 0 ? "rgba(16, 185, 129, 0.22)" : "rgba(249, 115, 22, 0.22)";
+          tCtx.beginPath();
+          tCtx.moveTo(x0, vZeroY);
+          tCtx.lineTo(x0, y0);
+          tCtx.lineTo(xm, vZeroY);
+          tCtx.closePath();
+          tCtx.fill();
+
+          tCtx.fillStyle = v1 >= 0 ? "rgba(16, 185, 129, 0.22)" : "rgba(249, 115, 22, 0.22)";
+          tCtx.beginPath();
+          tCtx.moveTo(xm, vZeroY);
+          tCtx.lineTo(x1, y1);
+          tCtx.lineTo(x1, vZeroY);
+          tCtx.closePath();
+          tCtx.fill();
+        }
+      }
+
+      // 2. Bölüm 1 Riemann Dikdörtgenleri
+      if (prof.useRiemannFlight) {
+        for (const r of prof.rects) {
+          const x0 = toX(r.tStart);
+          const x1 = toX(r.tEnd);
+          const yVal = toYV(r.v);
+          const topRect = Math.min(vZeroY, yVal);
+          const hRect = Math.abs(vZeroY - yVal);
+          const active = state.sim.t >= r.tStart;
+
+          tCtx.fillStyle = active ? "rgba(2, 117, 253, 0.16)" : "rgba(2, 117, 253, 0.08)";
+          tCtx.fillRect(x0, topRect, x1 - x0, hRect);
+
+          tCtx.strokeStyle = active ? "rgba(2, 117, 253, 0.78)" : "rgba(2, 117, 253, 0.36)";
+          tCtx.lineWidth = 1;
+          tCtx.strokeRect(x0, topRect, x1 - x0, hRect);
+        }
+      }
+
+      // 3. a(t) Eğrisi
+      tCtx.strokeStyle = "#6366f1";
+      tCtx.lineWidth = 1.75;
+      tCtx.beginPath();
+      for (let i = 0; i <= maxIdx; i++) {
+        const x = toX(prof.tArr[i]);
+        const y = toYA(prof.aArr[i]);
+        if (i === 0) tCtx.moveTo(x, y);
+        else tCtx.lineTo(x, y);
+      }
+      tCtx.stroke();
+
+      // 4. v(t) Eğrisi
+      tCtx.strokeStyle = "#111827";
+      tCtx.lineWidth = 2;
+      tCtx.beginPath();
+      for (let i = 0; i <= maxIdx; i++) {
+        const x = toX(prof.tArr[i]);
+        const y = toYV(prof.vArr[i]);
+        if (i === 0) tCtx.moveTo(x, y);
+        else tCtx.lineTo(x, y);
+      }
+      tCtx.stroke();
+
+      // 5. h(t) Sürekli Eğrisi
+      tCtx.strokeStyle = prof.useRiemannFlight ? "#0275fd" : "#111827";
+      tCtx.lineWidth = prof.useRiemannFlight ? 1.5 : 2;
+      if (prof.useRiemannFlight) tCtx.setLineDash([4, 3]);
+      tCtx.beginPath();
+      for (let i = 0; i <= maxIdx; i++) {
+        const x = toX(prof.tArr[i]);
+        const y = toYH(prof.hArr[i]);
+        if (i === 0) tCtx.moveTo(x, y);
+        else tCtx.lineTo(x, y);
+      }
+      tCtx.stroke();
+      tCtx.setLineDash([]);
+
+      // 6. Bölüm 1 Riemann Parçalı Yükseklik h_riemann(t)
+      if (prof.useRiemannFlight) {
+        tCtx.strokeStyle = "#222222";
+        tCtx.lineWidth = 2;
+        tCtx.beginPath();
+        for (let i = 0; i <= prof.n; i++) {
+          const tNode = i * prof.riemannStep;
+          const x = toX(tNode);
+          const y = toYH(prof.rHNodes[i]);
+          if (i === 0) tCtx.moveTo(x, y);
+          else tCtx.lineTo(x, y);
+        }
+        tCtx.stroke();
+      }
+
+      // Zemin (h = 0) vurgusu
+      const hZeroY = toYH(0);
+      if (hZeroY >= topH && hZeroY <= topH + bandHH) {
+        tCtx.strokeStyle = "rgba(220, 38, 38, 0.45)";
+        tCtx.lineWidth = 1;
+        tCtx.setLineDash([3, 3]);
+        tCtx.beginPath();
+        tCtx.moveTo(padL, hZeroY);
+        tCtx.lineTo(padL + plotW, hZeroY);
+        tCtx.stroke();
+        tCtx.setLineDash([]);
+      }
+
+      // Canlı Zaman İmleci
+      if (state.sim.t > 0 || state.sim.status !== "ready") {
+        const cursorT = Math.min(prof.T, state.sim.t);
+        const cx = toX(cursorT);
+        tCtx.strokeStyle = "#0275fd";
+        tCtx.lineWidth = 1.5;
+        tCtx.beginPath();
+        tCtx.moveTo(cx, topA);
+        tCtx.lineTo(cx, topH + bandHH);
+        tCtx.stroke();
+
+        const cont = prof.sampleContinuous(cursorT);
+        const rSample = prof.useRiemannFlight ? prof.sampleRiemann(cursorT) : null;
+
+        // Noktalar
+        const drawDot = (x, y, color) => {
+          tCtx.fillStyle = color;
+          tCtx.beginPath();
+          tCtx.arc(x, y, 3.6, 0, Math.PI * 2);
+          tCtx.fill();
+          tCtx.strokeStyle = "#ffffff";
+          tCtx.lineWidth = 1.2;
+          tCtx.stroke();
+        };
+
+        drawDot(cx, toYA(cont.a), "#6366f1");
+        drawDot(cx, toYV(rSample ? rSample.v : cont.v), "#111827");
+        drawDot(cx, toYH(rSample ? rSample.h : cont.h), "#0275fd");
+      }
+
+      tCtx.restore();
+    }
+
+    /* ============================================================
+       5. SİMÜLASYON YÖNETİMİ VE ARAYÜZ GÜNCELLEMELERİ
+       ============================================================ */
+    const statusBadge = document.getElementById("statusBadge");
+    const statusText = document.getElementById("statusText");
+    const stageResultStrip = document.getElementById("stageResultStrip");
+    const startBtn = document.getElementById("startBtn");
+
+    function getCurrentTelemetry(t) {
+      const prof = state.profile;
+      if (!prof || !prof.valid) {
+        return { t: 0, h: 80, v: 0, a: 0, contH: 80, path: 0, isRiemannPulse: false };
+      }
+
+      const cont = prof.sampleContinuous(t);
+      if (prof.useRiemannFlight) {
+        const r = prof.sampleRiemann(t);
+        const isRiemannPulse = state.sim.status === "running" && r.idx !== state.sim.lastPulseIndex;
+        if (isRiemannPulse) {
+          state.sim.lastPulseIndex = r.idx;
+        }
+        return {
+          t: r.t,
+          h: r.h,
+          v: r.v,
+          a: cont.a,
+          contH: cont.h,
+          path: cont.path,
+          isRiemannPulse
+        };
+      }
+
+      return {
+        t: cont.t,
+        h: cont.h,
+        v: cont.v,
+        a: cont.a,
+        contH: cont.h,
+        path: cont.path,
+        isRiemannPulse: false
+      };
+    }
+
+    function updateMetricsAndHUD(telemetry) {
+      const prof = state.profile;
+
+      document.getElementById("hudTime").textContent = `${telemetry.t.toFixed(2)} s`;
+      document.getElementById("hudHeight").textContent = `${Math.max(0, telemetry.h).toFixed(2)} m`;
+      document.getElementById("hudVel").textContent = `${telemetry.v.toFixed(2)} m/s`;
+      document.getElementById("hudAcc").textContent = `${telemetry.a.toFixed(2)} m/s²`;
+
+      if (!prof || !prof.valid) {
+        document.getElementById("metNet").textContent = "—";
+        document.getElementById("metNetSub").textContent = "Hatalı ifade";
+        document.getElementById("metPath").textContent = "—";
+        document.getElementById("metPathSub").textContent = "—";
+        document.getElementById("metErr").textContent = "—";
+        document.getElementById("metErrSub").textContent = "—";
+        document.getElementById("metEndV").textContent = "—";
+        document.getElementById("metEndH").textContent = "—";
+        return;
+      }
+
+      // Bölüm 2'de henüz Test Et basılmadıysa sonuçları gizle
+      const masterHidden = state.mode === "master" && state.sim.status === "ready" && !state.master.revealed;
+      if (masterHidden) {
+        document.getElementById("metNet").textContent = "Gizli";
+        document.getElementById("metNetSub").textContent = "Hedef: -72.00 m";
+        document.getElementById("metPath").textContent = "Gizli";
+        document.getElementById("metPathSub").textContent = "Önizleme kapalı";
+        document.getElementById("metErrLabel").textContent = "Kalan h(6)";
+        document.getElementById("metErr").textContent = "—";
+        document.getElementById("metErrSub").textContent = "Hedef: 0.00 m";
+        document.getElementById("metEndV").textContent = "—";
+        document.getElementById("metEndH").textContent = "Hedef: 0.00 m/s";
+        return;
+      }
+
+      // Bölüm 2 uçuş sürerken anlık kümülatif telemetri göster
+      if (state.mode === "master" && state.sim.status === "running") {
+        const curNet = telemetry.h - prof.h0;
+        document.getElementById("metNet").textContent = `${curNet.toFixed(2)} m`;
+        document.getElementById("metNetSub").textContent = `t = ${telemetry.t.toFixed(2)} s`;
+        document.getElementById("metPath").textContent = `${telemetry.path.toFixed(2)} m`;
+        document.getElementById("metPathSub").textContent = `Ekstra: ${(telemetry.path - Math.abs(curNet)).toFixed(2)} m`;
+        document.getElementById("metErrLabel").textContent = "Anlık h(t)";
+        document.getElementById("metErr").textContent = `${Math.max(0, telemetry.h).toFixed(2)} m`;
+        document.getElementById("metErrSub").textContent = `Hedef: 0.00 m`;
+        document.getElementById("metEndV").textContent = `${telemetry.v.toFixed(2)} m/s`;
+        document.getElementById("metEndH").textContent = `T = 6.00 s`;
+        return;
+      }
+
+      document.getElementById("metNet").textContent = `${prof.netDisp.toFixed(2)} m`;
+      document.getElementById("metPath").textContent = `${prof.totalPath.toFixed(2)} m`;
+      document.getElementById("metPathSub").textContent =
+        prof.extraPath > 0.05 ? `+${prof.extraPath.toFixed(2)} m ekstra yol` : "Yön değişimi yok";
+
+      if (prof.useRiemannFlight) {
+        const methodNames = { left: "Sol", mid: "Orta", right: "Sağ" };
+        document.getElementById("metNetSub").textContent = `Riemann: ${prof.rNet.toFixed(2)} m`;
+        document.getElementById("metErrLabel").textContent = "Riemann Hatası";
+        document.getElementById("metErr").textContent = `${prof.riemannErr.toFixed(2)} m`;
+        document.getElementById("metErrSub").textContent = `n = ${prof.n} (${methodNames[prof.riemannType]})`;
+        const rEndH = prof.rHNodes[prof.n];
+        const rEndV = prof.rects[prof.n - 1].v;
+        document.getElementById("metEndV").textContent = `${prof.endV.toFixed(2)} m/s`;
+        document.getElementById("metEndH").textContent = `Riemann son h: ${rEndH.toFixed(1)} m (${rEndV.toFixed(1)} m/s)`;
+      } else {
+        document.getElementById("metNetSub").textContent = `Başlangıç h₀: ${prof.h0.toFixed(1)} m`;
+        document.getElementById("metErrLabel").textContent = "Kalan h(T)";
+        document.getElementById("metErr").textContent = `${prof.endH.toFixed(2)} m`;
+        document.getElementById("metErrSub").textContent =
+          Math.abs(prof.endH) <= 0.8 ? "Tam zemin hedefi" : prof.endH > 0 ? "Havada kalıyor" : "Zemin altı sapma";
+        document.getElementById("metEndV").textContent = `${prof.endV.toFixed(2)} m/s`;
+        document.getElementById("metEndH").textContent = `h(${prof.T.toFixed(1)}s) = ${prof.endH.toFixed(2)} m`;
+      }
+    }
+
+    function setStatus(newState, label, message = "") {
+      state.sim.status = newState;
+      statusBadge.dataset.state = newState;
+      statusText.textContent = label;
+      if (message) {
+        stageResultStrip.textContent = message;
+        stageResultStrip.classList.add("visible");
+      } else {
+        stageResultStrip.textContent = "";
+        stageResultStrip.classList.remove("visible");
+      }
+    }
+
+    function resetSimulation(keepMasterReveal = false) {
+      if (!keepMasterReveal) {
+        state.master.revealed = false;
+      }
+      state.sim.t = 0;
+      state.sim.lastPulseIndex = -1;
+      state.sim.impactTime = null;
+      state.sim.impactVel = null;
+      state.sim.crashTiltAngle = 0;
+      clearParticles();
+      state.profile = buildProfile();
+
+      if (state.mode === "explore") {
+        const { v0, a, b } = state.explore;
+        const fmtA = Number(a.toFixed(3)).toString();
+        document.getElementById("exploreFormulaText").textContent =
+          `v(t) = ${fmtA}·t² ${formatSigned(b, 2)}·t ${formatSigned(v0, 1)}`;
+      }
+
+      const errEl = document.getElementById("sandboxError");
+      if (state.mode === "sandbox" && (!state.profile || !state.profile.valid || state.sandbox.error)) {
+        errEl.textContent = state.sandbox.error || state.profile?.error || "Geçersiz denklem.";
+        errEl.classList.add("visible");
+      } else {
+        errEl.classList.remove("visible");
+      }
+
+      setStatus("ready", "Hazır");
+      startBtn.textContent = state.mode === "master" ? "Test Et" : "İnişi Başlat";
+
+      const tel = getCurrentTelemetry(0);
+      updateMetricsAndHUD(tel);
+      drawTelemetryCanvas();
+    }
+
+    function evaluateOutcomeAt(t, tel) {
+      const prof = state.profile;
+      const vTol = state.mode === "explore" ? 2.6 : 1.2;
+      const timeTol = state.mode === "explore" ? 1.25 : 0.45;
+      const hTol = state.mode === "explore" ? 2.2 : 1.0;
+
+      // Zemine erken veya tam temas
+      if (prof.impactTime !== null && t >= prof.impactTime) {
+        const impV = prof.impactVel;
+        const absV = Math.abs(impV);
+        const dtEarly = prof.T - prof.impactTime;
+        if (absV <= vTol && dtEarly <= timeTol) {
+          setStatus(
+            "landed",
+            "Yumuşak İniş",
+            `Temas: t = ${prof.impactTime.toFixed(2)} s · İniş hızı ${absV.toFixed(2)} m/s ≤ ${vTol} m/s`
+          );
+        } else {
+          setStatus(
+            "crashed",
+            "Çakıldı",
+            `t = ${prof.impactTime.toFixed(2)} s anında ${absV.toFixed(2)} m/s hızla sert çarpışma!`
+          );
+          spawnParticles(45, new THREE.Vector3(0, 0.5, 0), 9.5, 0xf97316, true);
+          spawnParticles(30, new THREE.Vector3(0, 0.5, 0), 6.5, 0x9ca3af, true);
+        }
+        state.sim.t = prof.impactTime;
+        return true;
+      }
+
+      // Süre T dolduğunda temas olmamışsa
+      if (t >= prof.T) {
+        state.sim.t = prof.T;
+        const endTel = getCurrentTelemetry(prof.T);
+        const absV = Math.abs(endTel.v);
+        if (endTel.h <= hTol && absV <= vTol) {
+          setStatus(
+            "landed",
+            "Yumuşak İniş",
+            `Hedef tuttu: h(${prof.T}) = ${endTel.h.toFixed(2)} m, v(${prof.T}) = ${endTel.v.toFixed(2)} m/s`
+          );
+        } else if (endTel.h > hTol) {
+          setStatus(
+            "stranded",
+            "Havada Kaldı",
+            `Süre doldu (t = ${prof.T} s), roket ${endTel.h.toFixed(2)} m yükseklikte yakıtsız kaldı.`
+          );
+        } else {
+          setStatus(
+            "crashed",
+            "Çakıldı",
+            `İniş hızı çok yüksek: |v(${prof.T})| = ${absV.toFixed(2)} m/s`
+          );
+          spawnParticles(40, new THREE.Vector3(0, 0.5, 0), 9.0, 0xf97316, true);
+        }
+        return true;
+      }
+
+      return false;
+    }
+
+    function startSimulation() {
+      if (state.mode === "sandbox") {
+        validateAndCompileSandbox();
+      }
+      state.profile = buildProfile();
+      if (!state.profile || !state.profile.valid) {
+        resetSimulation();
+        return;
+      }
+
+      if (state.mode === "master") {
+        state.master.revealed = true;
+      }
+
+      state.sim.t = 0;
+      state.sim.lastPulseIndex = -1;
+      state.sim.crashTiltAngle = 0;
+      clearParticles();
+      setStatus("running", "İniyor");
+      state.sim.lastTs = performance.now();
+      drawTelemetryCanvas();
+    }
+
+    function validateAndCompileSandbox() {
+      const expr = document.getElementById("inExpr").value;
+      const h0Val = clampNumber(document.getElementById("inSandboxH0").value, 5, 200, 80);
+      const tVal = clampNumber(document.getElementById("inSandboxT").value, 1, 30, 8);
+      state.sandbox.expr = expr;
+      state.sandbox.h0 = h0Val;
+      state.sandbox.T = tVal;
+
+      try {
+        const fn = SafeMathParser.compile(expr);
+        // Kısa örnekleme doğrulaması
+        const testV = fn(0);
+        if (!Number.isFinite(testV)) {
+          throw new Error("t = 0 noktasında fonksiyon tanımsız.");
+        }
+        state.sandbox.fn = fn;
+        state.sandbox.error = null;
+      } catch (err) {
+        state.sandbox.fn = null;
+        state.sandbox.error = err.message || "İfade ayrıştırılamadı.";
+      }
+    }
+
+    /* ============================================================
+       6. ETKİLEŞİM OLAYLARI VE ANA DÖNGÜ
+       ============================================================ */
+    document.querySelectorAll(".mode-tab").forEach((tab) => {
+      tab.addEventListener("click", () => {
+        const mode = tab.dataset.mode;
+        if (mode === state.mode) return;
+        state.mode = mode;
+
+        document.querySelectorAll(".mode-tab").forEach((t) => {
+          const active = t === tab;
+          t.classList.toggle("active", active);
+          t.setAttribute("aria-selected", active ? "true" : "false");
+        });
+
+        document.getElementById("ctrlExplore").classList.toggle("active", mode === "explore");
+        document.getElementById("ctrlMaster").classList.toggle("active", mode === "master");
+        document.getElementById("ctrlSandbox").classList.toggle("active", mode === "sandbox");
+        document.getElementById("legendRiemann").style.display = mode === "explore" ? "inline-flex" : "none";
+
+        if (mode === "sandbox") validateAndCompileSandbox();
+        resetSimulation(false);
+      });
+    });
+
+    // Bölüm 1 sürgüleri
+    function bindSlider(id, valId, key, fmt) {
+      const el = document.getElementById(id);
+      const out = document.getElementById(valId);
+      el.addEventListener("input", () => {
+        const val = Number(el.value);
+        state.explore[key] = val;
+        out.textContent = fmt(val);
+        resetSimulation(false);
+      });
+    }
+
+    bindSlider("slV0", "valV0", "v0", (v) => `${v.toFixed(1)} m/s`);
+    bindSlider("slA", "valA", "a", (v) => v.toFixed(3));
+    bindSlider("slB", "valB", "b", (v) => v.toFixed(2));
+    bindSlider("slN", "valN", "n", (v) => String(Math.round(v)));
+
+    document.querySelectorAll("[data-riemann]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.explore.riemannType = btn.dataset.riemann;
+        document.querySelectorAll("[data-riemann]").forEach((b) => b.classList.toggle("active", b === btn));
+        resetSimulation(false);
+      });
+    });
+
+    // Bölüm 2 girdileri
+    document.getElementById("inMasterA").addEventListener("input", (e) => {
+      state.master.a = clampNumber(e.target.value, -50, 50, 0);
+      resetSimulation(false);
+    });
+    document.getElementById("inMasterD").addEventListener("input", (e) => {
+      state.master.d = clampNumber(e.target.value, -100, 100, 0);
+      resetSimulation(false);
+    });
+
+    // Bölüm 3 girdileri & hazır örnekler
+    ["inExpr", "inSandboxH0", "inSandboxT"].forEach((id) => {
+      document.getElementById(id).addEventListener("input", () => {
+        validateAndCompileSandbox();
+        resetSimulation(false);
+      });
+    });
+
+    document.querySelectorAll(".preset-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.getElementById("inExpr").value = btn.dataset.expr;
+        document.getElementById("inSandboxH0").value = btn.dataset.h0;
+        document.getElementById("inSandboxT").value = btn.dataset.t;
+        validateAndCompileSandbox();
+        resetSimulation(false);
+      });
+    });
+
+    startBtn.addEventListener("click", startSimulation);
+    document.getElementById("resetBtn").addEventListener("click", () => resetSimulation(false));
+
+    document.getElementById("camFollowBtn").addEventListener("click", (e) => {
+      state.cameraFollow = !state.cameraFollow;
+      e.currentTarget.classList.toggle("active", state.cameraFollow);
+    });
+    document.getElementById("camResetBtn").addEventListener("click", resetCamera);
+
+    function tick(now) {
+      requestAnimationFrame(tick);
+      const dt = Math.min(0.05, Math.max(0.001, (now - (state.sim.lastTs || now)) / 1000));
+      state.sim.lastTs = now;
+
+      let tel;
+      if (state.sim.status === "running" && state.profile && state.profile.valid) {
+        state.sim.t += dt;
+        tel = getCurrentTelemetry(state.sim.t);
+        const ended = evaluateOutcomeAt(state.sim.t, tel);
+        if (ended) {
+          tel = getCurrentTelemetry(state.sim.t);
+        }
+        updateMetricsAndHUD(tel);
+        drawTelemetryCanvas();
+      } else {
+        tel = getCurrentTelemetry(state.sim.t);
+      }
+
+      updateThreeScene(dt, tel);
+    }
+
+    // Başlat
+    initThree();
+    setupCanvasResize();
+    validateAndCompileSandbox();
+    resetSimulation(false);
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>

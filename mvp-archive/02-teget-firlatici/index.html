@@ -1,0 +1,3044 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>02 · Teğet Fırlatıcı — AYT Çember Analitiği Simülasyonu</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+  <style>
+    :root {
+      --color-canvas: #f2f2f2;
+      --color-main: #eeeeee;
+      --color-white: #ffffff;
+      --color-ink: #222222;
+      --color-muted: #555555;
+      --color-subtle: #8e8e8e;
+      --color-border: #e6e6e6;
+      --color-rule: #ededed;
+      --color-blue: #0275fd;
+      --color-scene-dark: #141414;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--color-canvas);
+      color: var(--color-ink);
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Top Bar (52px) */
+    .topbar {
+      height: 52px;
+      flex-shrink: 0;
+      background: var(--color-white);
+      border-bottom: 1px solid var(--color-border);
+      padding: 0 16px;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: -0.04em;
+      color: var(--color-ink);
+      white-space: nowrap;
+    }
+
+    .tabs {
+      display: flex;
+      align-items: stretch;
+      height: 52px;
+      gap: 4px;
+    }
+
+    .tab-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      font-family: "Inter Tight", "Inter", sans-serif;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--color-muted);
+      padding: 0 14px;
+      cursor: pointer;
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      white-space: nowrap;
+      transition: color 0.2s cubic-bezier(0.4, 0.4, 0, 1);
+    }
+
+    .tab-btn:hover {
+      color: var(--color-ink);
+    }
+
+    .tab-btn.active {
+      color: var(--color-blue);
+      font-weight: 600;
+    }
+
+    .tab-btn.active::after {
+      content: "";
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      bottom: 0;
+      height: 2px;
+      background: var(--color-blue);
+    }
+
+    .status-wrap {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 28px;
+      padding: 0 10px;
+      border-radius: 4px;
+      border: 1px solid var(--color-border);
+      background: #f7f7f7;
+      color: var(--color-muted);
+      font-family: "Inter Tight", "Inter", sans-serif;
+      font-size: 12px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      transition: border-color 0.2s ease, color 0.2s ease, background 0.2s ease;
+    }
+
+    .status-badge.is-lock {
+      border-color: var(--color-blue);
+      background: rgba(2, 117, 253, 0.08);
+      color: var(--color-blue);
+    }
+
+    .status-badge.is-alert {
+      border-color: var(--color-ink);
+      background: var(--color-white);
+      color: var(--color-ink);
+    }
+
+    /* Main Workspace */
+    .workspace {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 416px;
+      gap: 12px;
+      padding: 12px;
+      background: var(--color-canvas);
+    }
+
+    /* 3D Viewport */
+    .stage-card {
+      position: relative;
+      background: var(--color-scene-dark);
+      border: 1px solid var(--color-border);
+      border-radius: 8px;
+      overflow: hidden;
+      min-height: 0;
+    }
+
+    #sceneContainer {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+    }
+
+    #sceneContainer:active {
+      cursor: grabbing;
+    }
+
+    .hud-top-left {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .hud-chip {
+      background: rgba(20, 20, 20, 0.84);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 4px;
+      padding: 5px 9px;
+      color: #eeeeee;
+      font-family: "Inter Tight", "Inter", sans-serif;
+      font-size: 12px;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.01em;
+    }
+
+    .hud-bottom-left {
+      position: absolute;
+      bottom: 12px;
+      left: 12px;
+      display: flex;
+      gap: 6px;
+    }
+
+    .cam-btn {
+      appearance: none;
+      background: rgba(20, 20, 20, 0.86);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 4px;
+      color: #f2f2f2;
+      font-family: "Inter Tight", "Inter", sans-serif;
+      font-size: 12px;
+      font-weight: 500;
+      padding: 6px 10px;
+      cursor: pointer;
+      transition: background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .cam-btn:hover {
+      background: rgba(36, 36, 36, 0.96);
+      border-color: rgba(255, 255, 255, 0.34);
+    }
+
+    .cam-btn.active {
+      border-color: var(--color-blue);
+      color: #ffffff;
+    }
+
+    .hud-legend {
+      position: absolute;
+      bottom: 12px;
+      right: 12px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: rgba(20, 20, 20, 0.84);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 4px;
+      padding: 6px 10px;
+      pointer-events: none;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      color: #d4d4d8;
+      font-family: "Inter Tight", "Inter", sans-serif;
+      white-space: nowrap;
+    }
+
+    .legend-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    /* Right Panel Column */
+    .side-column {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-height: 0;
+    }
+
+    .panel-card {
+      background: var(--color-white);
+      border: 1px solid var(--color-border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    /* Top Card: 2D Radar & Discriminant Barometer */
+    .radar-card {
+      flex: 1 1 auto;
+      min-height: 240px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .card-header {
+      height: 36px;
+      flex-shrink: 0;
+      padding: 0 12px;
+      border-bottom: 1px solid var(--color-rule);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .card-title {
+      font-family: "Inter Tight", "Inter", sans-serif;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--color-ink);
+      letter-spacing: -0.01em;
+    }
+
+    .card-metric {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--color-muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .radar-canvas-wrap {
+      flex: 1 1 auto;
+      min-height: 0;
+      position: relative;
+      background: var(--color-white);
+    }
+
+    #radarCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Bottom Card: Controls */
+    .controls-card {
+      flex-shrink: 0;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .mode-panel {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .mode-panel.active {
+      display: flex;
+    }
+
+    .formula-bar {
+      font-size: 12px;
+      color: var(--color-muted);
+      font-variant-numeric: tabular-nums;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--color-rule);
+      line-height: 1.4;
+    }
+
+    .formula-bar strong {
+      color: var(--color-ink);
+      font-weight: 600;
+    }
+
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .control-label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+    }
+
+    .control-label {
+      color: var(--color-ink);
+      font-weight: 500;
+    }
+
+    .control-value {
+      color: var(--color-ink);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .control-value.is-blue {
+      color: var(--color-blue);
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 4px;
+      border-radius: 2px;
+      background: #e5e5e5;
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--color-ink);
+      border: 2px solid var(--color-white);
+      box-shadow: 0 0 0 1px var(--color-ink);
+      cursor: pointer;
+      transition: transform 0.12s ease;
+    }
+
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.1);
+    }
+
+    input[type="range"]:focus-visible::-webkit-slider-thumb {
+      box-shadow: 0 0 0 2px var(--color-blue);
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--color-ink);
+      border: 2px solid var(--color-white);
+      box-shadow: 0 0 0 1px var(--color-ink);
+      cursor: pointer;
+    }
+
+    /* Telemetry Micro Grid */
+    .telemetry-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px;
+      padding: 8px;
+      background: #f7f7f7;
+      border: 1px solid var(--color-rule);
+      border-radius: 6px;
+    }
+
+    .tele-cell {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .tele-k {
+      font-size: 11px;
+      color: var(--color-muted);
+    }
+
+    .tele-v {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--color-ink);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tele-v.is-blue {
+      color: var(--color-blue);
+    }
+
+    /* Form Inputs */
+    .input-row-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .input-row-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .field label {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--color-muted);
+      font-family: "Inter Tight", "Inter", sans-serif;
+    }
+
+    .text-input {
+      width: 100%;
+      height: 34px;
+      padding: 0 10px;
+      border: 1px solid #d4d4d4;
+      border-radius: 4px;
+      background: var(--color-white);
+      color: var(--color-ink);
+      font-family: "Inter", sans-serif;
+      font-size: 13px;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+
+    .text-input:focus {
+      border-color: var(--color-blue);
+    }
+
+    .text-input.invalid {
+      border-color: #b91c1c;
+    }
+
+    /* Sub-switch & Preset Pills */
+    .pill-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .mini-pill {
+      appearance: none;
+      border: 1px solid var(--color-border);
+      background: #f5f5f5;
+      color: var(--color-muted);
+      font-family: "Inter Tight", "Inter", sans-serif;
+      font-size: 11px;
+      font-weight: 500;
+      padding: 4px 8px;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+    }
+
+    .mini-pill:hover {
+      color: var(--color-ink);
+      border-color: #cccccc;
+    }
+
+    .mini-pill.active {
+      border-color: var(--color-blue);
+      color: var(--color-blue);
+      background: rgba(2, 117, 253, 0.06);
+    }
+
+    .feedback-box {
+      padding: 8px 10px;
+      border-radius: 4px;
+      border: 1px solid var(--color-rule);
+      background: #f7f7f7;
+      font-size: 12px;
+      line-height: 1.45;
+      color: var(--color-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .feedback-box.is-lock {
+      border-color: var(--color-blue);
+      background: rgba(2, 117, 253, 0.05);
+      color: var(--color-ink);
+    }
+
+    .feedback-box.is-error {
+      border-color: var(--color-ink);
+      background: #f5f5f5;
+      color: var(--color-ink);
+    }
+
+    /* Primary & Secondary Action Buttons */
+    .actions-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+      padding-top: 2px;
+    }
+
+    .btn-primary {
+      appearance: none;
+      border: none;
+      height: 40px;
+      padding: 0 18px;
+      border-radius: 6px;
+      background: var(--color-ink);
+      color: var(--color-white);
+      font-family: "Inter Tight", "Inter", sans-serif;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: opacity 0.2s cubic-bezier(0.4, 0.4, 0, 1);
+    }
+
+    .btn-primary:hover {
+      opacity: 0.9;
+    }
+
+    .btn-primary:active {
+      opacity: 0.82;
+    }
+
+    .btn-secondary {
+      appearance: none;
+      height: 40px;
+      padding: 0 16px;
+      border-radius: 6px;
+      background: var(--color-white);
+      color: var(--color-ink);
+      border: 1px solid #d4d4d4;
+      font-family: "Inter Tight", "Inter", sans-serif;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: border-color 0.2s ease, background 0.2s ease;
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--color-ink);
+      background: #fafafa;
+    }
+
+    .dir-btn {
+      height: 34px;
+      padding: 0 10px;
+      border: 1px solid #d4d4d4;
+      border-radius: 4px;
+      background: var(--color-white);
+      color: var(--color-ink);
+      font-family: "Inter Tight", "Inter", sans-serif;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .dir-btn:hover {
+      border-color: var(--color-ink);
+    }
+
+    .error-inline {
+      font-size: 11px;
+      color: #b91c1c;
+      min-height: 14px;
+    }
+
+    @media (max-width: 1120px) {
+      .workspace {
+        grid-template-columns: minmax(0, 1fr) 360px;
+      }
+    }
+
+    @media (max-width: 860px) {
+      body {
+        height: auto;
+        min-height: 100dvh;
+        overflow-y: auto;
+      }
+      .topbar {
+        grid-template-columns: 1fr auto;
+        height: auto;
+        padding: 8px 12px;
+        gap: 8px;
+      }
+      .tabs {
+        grid-column: 1 / -1;
+        order: 3;
+        height: 40px;
+        border-top: 1px solid var(--color-rule);
+        justify-content: space-around;
+      }
+      .workspace {
+        grid-template-columns: 1fr;
+        grid-template-rows: 48vh auto;
+      }
+      .radar-card {
+        min-height: 300px;
+      }
+      .hud-legend {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">02 · Teğet Fırlatıcı</div>
+    <nav class="tabs" role="tablist" aria-label="Simülasyon kademeleri">
+      <button class="tab-btn active" data-mode="1" role="tab" aria-selected="true">1 Keşif</button>
+      <button class="tab-btn" data-mode="2" role="tab" aria-selected="false">2 AYT Usta</button>
+      <button class="tab-btn" data-mode="3" role="tab" aria-selected="false">3 Denklem</button>
+    </nav>
+    <div class="status-wrap">
+      <div id="statusBadge" class="status-badge">Hazır</div>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- 3D Ecliptic Space Stage -->
+    <section class="stage-card" aria-label="3B Ekliptik Uzay Sahnesi">
+      <div id="sceneContainer"></div>
+      <div class="hud-top-left">
+        <div id="phaseChip" class="hud-chip">Faz: Yörünge Bekleme</div>
+        <div id="coordChip" class="hud-chip">P₀(-5.35, -1.97)</div>
+      </div>
+      <div class="hud-bottom-left">
+        <button class="cam-btn active" data-cam="angle">3B Açı</button>
+        <button class="cam-btn" data-cam="top">Üstten</button>
+        <button class="cam-btn" data-cam="focus">Odakla</button>
+      </div>
+      <div class="hud-legend">
+        <span id="legendSource" class="legend-item"><span class="legend-dot" style="background:#38bdf8"></span>Kaynak Çember</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#0275fd"></span>Hedef (r₂)</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#10b981"></span>Teğet Rotası</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#ef4444"></span>Çekirdek (0.8)</span>
+      </div>
+    </section>
+
+    <!-- Right Analytics + Parameter Controls -->
+    <aside class="side-column">
+      <!-- 2D Radar & Discriminant Barometer -->
+      <section class="panel-card radar-card">
+        <div class="card-header">
+          <span class="card-title">2B Analitik Radar &amp; Δ Barometresi</span>
+          <span id="radarMetric" class="card-metric">mᵣ·mₜ = -1.00</span>
+        </div>
+        <div class="radar-canvas-wrap" id="radarWrap">
+          <canvas id="radarCanvas"></canvas>
+        </div>
+      </section>
+
+      <!-- Parameters & Action Card -->
+      <section class="panel-card controls-card">
+        <!-- Mode 1: Discovery -->
+        <div id="panelMode1" class="mode-panel active">
+          <div class="formula-bar">
+            Kaynak: <strong>(x+5)² + y² = 4</strong> · Hedef: <strong>(x−5)² + (y−2)² = r₂²</strong>
+          </div>
+          <div class="control-group">
+            <div class="control-label-row">
+              <label class="control-label" for="thetaSlider">Kopma Açısı θ</label>
+              <span id="thetaVal" class="control-value">260.0° · P₀(-5.35, -1.97)</span>
+            </div>
+            <input id="thetaSlider" type="range" min="0" max="360" step="0.1" value="260" />
+          </div>
+          <div class="control-group">
+            <div class="control-label-row">
+              <label class="control-label" for="r2Slider">Hedef Yarıçap r₂</label>
+              <span id="r2Val" class="control-value">3.50</span>
+            </div>
+            <input id="r2Slider" type="range" min="1.2" max="9.0" step="0.05" value="3.5" />
+          </div>
+          <div class="telemetry-grid">
+            <div class="tele-cell">
+              <span class="tele-k">Dik Uzaklık d</span>
+              <span id="m1Dist" class="tele-v">5.71</span>
+            </div>
+            <div class="tele-cell">
+              <span class="tele-k">Hedef r₂</span>
+              <span id="m1Rad" class="tele-v">3.50</span>
+            </div>
+            <div class="tele-cell">
+              <span class="tele-k">d − r₂</span>
+              <span id="m1Diff" class="tele-v">+2.21</span>
+            </div>
+            <div class="tele-cell">
+              <span class="tele-k">Δ = 4(r₂²−d²)</span>
+              <span id="m1Delta" class="tele-v">-81.3</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Mode 2: AYT Master -->
+        <div id="panelMode2" class="mode-panel">
+          <div class="formula-bar">
+            Sonda <strong>(-4, 3)</strong> · <strong>x² + y² = 25</strong> · Hedef Merkez <strong>(8, 6)</strong>
+          </div>
+          <div class="input-row-2">
+            <div class="field">
+              <label for="m2SlopeInput">Teğet Eğimi mₜ</label>
+              <input id="m2SlopeInput" class="text-input" type="text" value="1" placeholder="mₜ değeri" autocomplete="off" />
+            </div>
+            <div class="field">
+              <label for="m2RadiusInput">Hedef Yarıçap r₂</label>
+              <input id="m2RadiusInput" class="text-input" type="text" value="5" placeholder="r₂ değeri" autocomplete="off" />
+            </div>
+          </div>
+          <div id="m2Feedback" class="feedback-box">
+            Önizleme kapalı. (-4, 3) noktasındaki teğet eğimini ve (8, 6) merkezine dik uzaklığı hesaplayıp Test Et.
+          </div>
+        </div>
+
+        <!-- Mode 3: Equation Sandbox -->
+        <div id="panelMode3" class="mode-panel">
+          <div class="pill-row">
+            <button class="mini-pill active" data-eq-mode="eq">Denklem</button>
+            <button class="mini-pill" data-eq-mode="coeff">A, B, C</button>
+            <button class="mini-pill" data-preset="tangent">Teğet</button>
+            <button class="mini-pill" data-preset="vertical">Düşey x=2</button>
+            <button class="mini-pill" data-preset="secant">Kesen</button>
+          </div>
+          <div class="input-row-3">
+            <div class="field">
+              <label for="m3AInput">Merkez a</label>
+              <input id="m3AInput" class="text-input" type="text" value="6" autocomplete="off" />
+            </div>
+            <div class="field">
+              <label for="m3BInput">Merkez b</label>
+              <input id="m3BInput" class="text-input" type="text" value="4" autocomplete="off" />
+            </div>
+            <div class="field">
+              <label for="m3RInput">Yarıçap r₂</label>
+              <input id="m3RInput" class="text-input" type="text" value="3.5" autocomplete="off" />
+            </div>
+          </div>
+          <div id="m3EqWrap" class="field">
+            <label for="m3EqInput">Çıkış Doğrusu (Ax + By + C = 0 veya y = mx + n)</label>
+            <input id="m3EqInput" class="text-input" type="text" value="3x - 4y + 12 = 0" autocomplete="off" />
+          </div>
+          <div id="m3CoeffWrap" class="input-row-3" style="display:none;">
+            <div class="field">
+              <label for="m3CoefA">A (x kats.)</label>
+              <input id="m3CoefA" class="text-input" type="text" value="3" autocomplete="off" />
+            </div>
+            <div class="field">
+              <label for="m3CoefB">B (y kats.)</label>
+              <input id="m3CoefB" class="text-input" type="text" value="-4" autocomplete="off" />
+            </div>
+            <div class="field">
+              <label for="m3CoefC">C (sabit)</label>
+              <input id="m3CoefC" class="text-input" type="text" value="12" autocomplete="off" />
+            </div>
+          </div>
+          <div class="input-row-2" style="align-items:end;">
+            <div class="field">
+              <label id="m3StartLabel" for="m3StartInput">Başlangıç x₀</label>
+              <input id="m3StartInput" class="text-input" type="text" value="-4" autocomplete="off" />
+            </div>
+            <button id="m3DirBtn" class="dir-btn" type="button">Yön: + (İleri)</button>
+          </div>
+          <div id="m3Error" class="error-inline"></div>
+        </div>
+
+        <!-- Shared Action Row -->
+        <div class="actions-row">
+          <button id="launchBtn" class="btn-primary" type="button">Fırlat</button>
+          <button id="resetBtn" class="btn-secondary" type="button">Sıfırla</button>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // =========================================================================
+    // 1. SAFE WHITELISTED TOKEN-BASED MATH PARSER (No eval / No new Function)
+    // =========================================================================
+    const SafeMathParser = (() => {
+      const FUNCTIONS = {
+        sin: Math.sin,
+        cos: Math.cos,
+        tan: Math.tan,
+        abs: Math.abs,
+        sqrt: (v) => (v < 0 ? NaN : Math.sqrt(v)),
+        ln: (v) => (v <= 0 ? NaN : Math.log(v)),
+        log: (v) => (v <= 0 ? NaN : Math.log10(v)),
+        exp: Math.exp
+      };
+
+      const CONSTANTS = {
+        e: Math.E,
+        pi: Math.PI
+      };
+
+      const VARIABLES = new Set(['x', 'y', 't']);
+
+      function normalizeInput(raw) {
+        return String(raw ?? '')
+          .trim()
+          .replace(/π/g, 'pi')
+          .replace(/[−–—]/g, '-')
+          .replace(/[·×]/g, '*')
+          .replace(/,/g, '.');
+      }
+
+      function tokenize(src) {
+        const tokens = [];
+        let i = 0;
+        const len = src.length;
+
+        while (i < len) {
+          const ch = src[i];
+          if (/\s/.test(ch)) {
+            i++;
+            continue;
+          }
+
+          // Number token (digits and single dot)
+          if ((ch >= '0' && ch <= '9') || ch === '.') {
+            let start = i;
+            let dots = 0;
+            while (i < len && ((src[i] >= '0' && src[i] <= '9') || src[i] === '.')) {
+              if (src[i] === '.') dots++;
+              if (dots > 1) throw new Error('Geçersiz sayı biçimi');
+              i++;
+            }
+            const numStr = src.slice(start, i);
+            if (numStr === '.') throw new Error('Geçersiz ondalık nokta');
+            tokens.push({ type: 'NUMBER', value: parseFloat(numStr) });
+            continue;
+          }
+
+          // Identifier token
+          if ((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z')) {
+            let start = i;
+            while (i < len && ((src[i] >= 'a' && src[i] <= 'z') || (src[i] >= 'A' && src[i] <= 'Z'))) {
+              i++;
+            }
+            const rawIdent = src.slice(start, i).toLowerCase();
+            if (Object.prototype.hasOwnProperty.call(FUNCTIONS, rawIdent)) {
+              tokens.push({ type: 'FUNC', value: rawIdent });
+            } else if (Object.prototype.hasOwnProperty.call(CONSTANTS, rawIdent)) {
+              tokens.push({ type: 'CONST', value: rawIdent });
+            } else if (VARIABLES.has(rawIdent)) {
+              tokens.push({ type: 'VAR', value: rawIdent });
+            } else {
+              // Support glued variable/constant runs like "pix" or "ex" only if cleanly split,
+              // otherwise reject unknown identifiers explicitly for safety.
+              throw new Error(`Desteklenmeyen terim: "${rawIdent}"`);
+            }
+            continue;
+          }
+
+          if ('+-*/^'.includes(ch)) {
+            tokens.push({ type: 'OP', value: ch });
+            i++;
+            continue;
+          }
+
+          if (ch === '(') {
+            tokens.push({ type: 'LPAREN', value: '(' });
+            i++;
+            continue;
+          }
+
+          if (ch === ')') {
+            tokens.push({ type: 'RPAREN', value: ')' });
+            i++;
+            continue;
+          }
+
+          throw new Error(`Geçersiz karakter: "${ch}"`);
+        }
+
+        return insertImplicitMul(tokens);
+      }
+
+      function isValueEnd(tok) {
+        return tok.type === 'NUMBER' || tok.type === 'CONST' || tok.type === 'VAR' || tok.type === 'RPAREN';
+      }
+
+      function isValueStart(tok) {
+        return (
+          tok.type === 'NUMBER' ||
+          tok.type === 'CONST' ||
+          tok.type === 'VAR' ||
+          tok.type === 'FUNC' ||
+          tok.type === 'LPAREN'
+        );
+      }
+
+      function insertImplicitMul(tokens) {
+        const out = [];
+        for (let i = 0; i < tokens.length; i++) {
+          const curr = tokens[i];
+          if (i > 0) {
+            const prev = tokens[i - 1];
+            if (isValueEnd(prev) && isValueStart(curr)) {
+              out.push({ type: 'OP', value: '*' });
+            }
+          }
+          out.push(curr);
+        }
+        return out;
+      }
+
+      function compile(raw) {
+        const clean = normalizeInput(raw);
+        if (!clean) throw new Error('İfade boş olamaz');
+        const tokens = tokenize(clean);
+        let pos = 0;
+
+        function peek() {
+          return tokens[pos] || null;
+        }
+
+        function consume() {
+          return tokens[pos++];
+        }
+
+        function parseExpr() {
+          let node = parseTerm();
+          while (peek() && peek().type === 'OP' && (peek().value === '+' || peek().value === '-')) {
+            const op = consume().value;
+            const right = parseTerm();
+            node = { kind: 'bin', op, left: node, right };
+          }
+          return node;
+        }
+
+        function parseTerm() {
+          let node = parseUnary();
+          while (peek() && peek().type === 'OP' && (peek().value === '*' || peek().value === '/')) {
+            const op = consume().value;
+            const right = parseUnary();
+            node = { kind: 'bin', op, left: node, right };
+          }
+          return node;
+        }
+
+        function parseUnary() {
+          if (peek() && peek().type === 'OP' && (peek().value === '+' || peek().value === '-')) {
+            const op = consume().value;
+            const arg = parseUnary();
+            return op === '-' ? { kind: 'neg', arg } : arg;
+          }
+          return parsePower();
+        }
+
+        function parsePower() {
+          const base = parsePrimary();
+          if (peek() && peek().type === 'OP' && peek().value === '^') {
+            consume();
+            const exp = parseUnary();
+            return { kind: 'bin', op: '^', left: base, right: exp };
+          }
+          return base;
+        }
+
+        function parsePrimary() {
+          const tok = peek();
+          if (!tok) throw new Error('Eksik ifade');
+
+          if (tok.type === 'NUMBER') {
+            consume();
+            return { kind: 'num', value: tok.value };
+          }
+          if (tok.type === 'CONST') {
+            consume();
+            return { kind: 'num', value: CONSTANTS[tok.value] };
+          }
+          if (tok.type === 'VAR') {
+            consume();
+            return { kind: 'var', name: tok.value };
+          }
+          if (tok.type === 'FUNC') {
+            const fnName = consume().value;
+            if (!peek() || peek().type !== 'LPAREN') {
+              throw new Error(`"${fnName}" sonrası parantez gerekli`);
+            }
+            consume();
+            const arg = parseExpr();
+            if (!peek() || peek().type !== 'RPAREN') {
+              throw new Error('Kapanmayan parantez');
+            }
+            consume();
+            return { kind: 'fn', name: fnName, arg };
+          }
+          if (tok.type === 'LPAREN') {
+            consume();
+            const inner = parseExpr();
+            if (!peek() || peek().type !== 'RPAREN') {
+              throw new Error('Kapanmayan parantez');
+            }
+            consume();
+            return inner;
+          }
+          throw new Error(`Beklenmeyen terim: "${tok.value}"`);
+        }
+
+        const ast = parseExpr();
+        if (pos < tokens.length) {
+          throw new Error(`Fazla terim: "${tokens[pos].value}"`);
+        }
+
+        function evalAst(node, scope) {
+          switch (node.kind) {
+            case 'num':
+              return node.value;
+            case 'var':
+              return Object.prototype.hasOwnProperty.call(scope, node.name) ? scope[node.name] : 0;
+            case 'neg':
+              return -evalAst(node.arg, scope);
+            case 'fn': {
+              const v = evalAst(node.arg, scope);
+              return FUNCTIONS[node.name](v);
+            }
+            case 'bin': {
+              const l = evalAst(node.left, scope);
+              const r = evalAst(node.right, scope);
+              switch (node.op) {
+                case '+': return l + r;
+                case '-': return l - r;
+                case '*': return l * r;
+                case '/': return r === 0 ? NaN : l / r;
+                case '^': return Math.pow(l, r);
+              }
+            }
+          }
+          return NaN;
+        }
+
+        return (scope = {}) => {
+          const res = evalAst(ast, scope);
+          if (!Number.isFinite(res)) throw new Error('Tanımsız veya sonsuz değer');
+          return res;
+        };
+      }
+
+      function evalScalar(raw) {
+        const fn = compile(raw);
+        return fn({ x: 0, y: 0, t: 0 });
+      }
+
+      function parseLinearEquation(raw) {
+        const clean = normalizeInput(raw);
+        if (!clean) throw new Error('Denklem boş olamaz');
+        const parts = clean.split('=');
+        if (parts.length > 2) throw new Error('Yalnızca tek "=" kullanın');
+
+        let fnF;
+        if (parts.length === 2) {
+          const lhs = compile(parts[0]);
+          const rhs = compile(parts[1]);
+          fnF = (x, y) => lhs({ x, y, t: 0 }) - rhs({ x, y, t: 0 });
+        } else {
+          // Single expression treated as y = expr(x)
+          const rhs = compile(parts[0]);
+          fnF = (x, y) => rhs({ x, y, t: 0 }) - y;
+        }
+
+        const C = fnF(0, 0);
+        const A = fnF(1, 0) - C;
+        const B = fnF(0, 1) - C;
+
+        // Verify true linearity across multiple sample points
+        const probes = [[2, 3], [-1.7, 2.3], [3.1, -2.5]];
+        for (const [px, py] of probes) {
+          const expected = A * px + B * py + C;
+          if (Math.abs(fnF(px, py) - expected) > 1e-6) {
+            throw new Error('Doğrusal denklem girin (Ax + By + C = 0 veya y = mx + n)');
+          }
+        }
+
+        if (A * A + B * B < 1e-12) {
+          throw new Error('x veya y katsayısı sıfırdan farklı olmalı');
+        }
+
+        return { A, B, C };
+      }
+
+      return { evalScalar, parseLinearEquation };
+    })();
+
+    // =========================================================================
+    // 2. ANALYTICAL GEOMETRY ENGINE
+    // =========================================================================
+    const CORE_RADIUS = 0.8;
+    const TANGENT_TOL = 0.12;
+    const SNAP_TOL = 0.065;
+    const PROBE_SPEED = 7.6;
+
+    const appState = {
+      mode: 1, // 1: Kesif, 2: AYT Usta, 3: Denklem
+      // Mode 1
+      m1ThetaDeg: 260.0,
+      m1R2: 3.5,
+      // Mode 2
+      m2SlopeText: '1',
+      m2RadiusText: '5',
+      m2SlopeVal: 1.0,
+      m2RadiusVal: 5.0,
+      m2PreviewHidden: true,
+      m2FeedbackText: 'Önizleme kapalı. (-4, 3) noktasındaki teğet eğimini ve (8, 6) merkezine dik uzaklığı hesaplayıp Test Et.',
+      m2FeedbackKind: 'neutral', // neutral | lock | error
+      // Mode 3
+      m3InputMode: 'eq', // eq | coeff
+      m3A: 6,
+      m3B: 4,
+      m3R: 3.5,
+      m3EqText: '3x - 4y + 12 = 0',
+      m3CoefAText: '3',
+      m3CoefBText: '-4',
+      m3CoefCText: '12',
+      m3StartParam: -4,
+      m3DirSign: 1,
+      m3Error: '',
+      // Simulation Flight State
+      simState: 'idle', // idle | flying | locked | crashed | deflected | missed
+      flightTime: 0,
+      flightPlan: null,
+      probePos: { x: 0, y: 0 },
+      probeDir: { x: 1, y: 0 },
+      probeRoll: 0,
+      trailPoints: [],
+      lastCamPreset: 'angle'
+    };
+
+    function formatNum(n, dec = 2) {
+      if (!Number.isFinite(n)) return '—';
+      const v = Math.abs(n) < Math.pow(10, -dec) * 0.5 ? 0 : n;
+      return v.toFixed(dec);
+    }
+
+    function formatSigned(n, dec = 2) {
+      if (!Number.isFinite(n)) return '—';
+      const v = Math.abs(n) < Math.pow(10, -dec) * 0.5 ? 0 : n;
+      return (v >= 0 ? '+' : '') + v.toFixed(dec);
+    }
+
+    function formatLineEquation(A, B, C) {
+      const norm = Math.hypot(A, B);
+      if (norm < 1e-12) return '—';
+      let a = A, b = B, c = C;
+      // Prefer exact small-integer scaling when coefficients represent rational ratios
+      for (let k = 1; k <= 12; k++) {
+        const ka = a * k, kb = b * k, kc = c * k;
+        if (
+          Math.abs(ka - Math.round(ka)) < 1e-4 &&
+          Math.abs(kb - Math.round(kb)) < 1e-4 &&
+          Math.abs(kc - Math.round(kc)) < 1e-4
+        ) {
+          a = Math.round(ka);
+          b = Math.round(kb);
+          c = Math.round(kc);
+          break;
+        }
+      }
+      // Flip sign so leading non-zero coefficient is positive
+      if (a < -1e-9 || (Math.abs(a) < 1e-9 && b < -1e-9)) {
+        a = -a; b = -b; c = -c;
+      }
+      const fmtCoef = (val, sym, first) => {
+        if (Math.abs(val) < 1e-6) return '';
+        const absV = Math.abs(val);
+        const sign = val < 0 ? (first ? '−' : ' − ') : (first ? '' : ' + ');
+        const num = Math.abs(absV - 1) < 1e-4 && sym ? '' : (Math.abs(absV - Math.round(absV)) < 1e-4 ? String(Math.round(absV)) : absV.toFixed(2));
+        return `${sign}${num}${sym}`;
+      };
+      let out = '';
+      out += fmtCoef(a, 'x', true);
+      out += fmtCoef(b, 'y', out.length === 0);
+      out += fmtCoef(c, '', out.length === 0);
+      return `${out || '0'} = 0`;
+    }
+
+    function computeMode1Dist(thetaDeg, r2) {
+      const th = (thetaDeg * Math.PI) / 180;
+      const cosT = Math.cos(th);
+      const sinT = Math.sin(th);
+      // C1 = (-5, 0), r1 = 2, C2 = (5, 2)
+      const dSigned = 10 * cosT + 2 * sinT - 2;
+      const sClosest = -10 * sinT + 2 * cosT;
+      return { d: Math.abs(dSigned), dSigned, sClosest };
+    }
+
+    function snapMode1Theta(rawDeg, r2) {
+      const check = computeMode1Dist(rawDeg, r2);
+      if (check.sClosest <= 0 || Math.abs(check.d - r2) > SNAP_TOL) {
+        return rawDeg;
+      }
+      // Refine exact tangent root theta* near rawDeg using secant/Newton steps
+      const targetSigned = check.dSigned >= 0 ? r2 : -r2;
+      let th = (rawDeg * Math.PI) / 180;
+      for (let k = 0; k < 5; k++) {
+        const f = 10 * Math.cos(th) + 2 * Math.sin(th) - 2 - targetSigned;
+        const df = -10 * Math.sin(th) + 2 * Math.cos(th);
+        if (Math.abs(df) < 1e-5) break;
+        th -= f / df;
+      }
+      let deg = (th * 180) / Math.PI;
+      deg = ((deg % 360) + 360) % 360;
+      return Number(deg.toFixed(2));
+    }
+
+    function getScenarioGeometry() {
+      let hasSource = true;
+      let source = { x: -5, y: 0, r: 2 };
+      let target = { x: 5, y: 2, r: appState.m1R2, rCore: CORE_RADIUS };
+      let p0 = { x: 0, y: 0 };
+      let u = { x: 1, y: 0 }; // unit launch direction
+      let previewVisible = true;
+      let departureValid = true;
+      let slopeProdText = '';
+      let lineA = 0, lineB = 1, lineC = 0;
+
+      if (appState.mode === 1) {
+        source = { x: -5, y: 0, r: 2 };
+        target = { x: 5, y: 2, r: appState.m1R2, rCore: CORE_RADIUS };
+        const th = (appState.m1ThetaDeg * Math.PI) / 180;
+        const cosT = Math.cos(th);
+        const sinT = Math.sin(th);
+        p0 = { x: source.x + source.r * cosT, y: source.y + source.r * sinT };
+        u = { x: -sinT, y: cosT };
+        // Line equation: (x - p0.x)*cosT + (y - p0.y)*sinT = 0
+        lineA = cosT;
+        lineB = sinT;
+        lineC = -(lineA * p0.x + lineB * p0.y);
+
+        const rx = p0.x - source.x;
+        const ry = p0.y - source.y;
+        const dot = rx * u.x + ry * u.y;
+        if (Math.abs(cosT) < 1e-4 || Math.abs(sinT) < 1e-4) {
+          slopeProdText = `dik eksen · r⃗·t⃗ = ${formatNum(dot, 2)}`;
+        } else {
+          const mr = ry / rx;
+          const mt = u.y / u.x;
+          slopeProdText = `mᵣ·mₜ = ${formatNum(mr * mt, 2)}`;
+        }
+      } else if (appState.mode === 2) {
+        source = { x: 0, y: 0, r: 5 };
+        target = { x: 8, y: 6, r: Math.max(0.2, appState.m2RadiusVal), rCore: CORE_RADIUS };
+        p0 = { x: -4, y: 3 };
+        const mt = appState.m2SlopeVal;
+        const norm = Math.hypot(1, mt);
+        // Launch toward +x half-plane toward target (8, 6)
+        u = { x: 1 / norm, y: mt / norm };
+        lineA = mt;
+        lineB = -1;
+        lineC = 3 + 4 * mt; // mt*x - y + (3 + 4*mt) = 0
+        const lenAB = Math.hypot(lineA, lineB);
+        lineA /= lenAB; lineB /= lenAB; lineC /= lenAB;
+
+        previewVisible = !appState.m2PreviewHidden;
+        // Exact source circle tangent check: mr = -3/4 => mt must be 4/3
+        departureValid = Math.abs(mt - 4 / 3) <= 0.02;
+        const mr = 3 / -4;
+        slopeProdText = previewVisible ? `mᵣ·mₜ = ${formatNum(mr * mt, 2)}` : 'Önizleme Kapalı';
+      } else {
+        hasSource = false;
+        target = { x: appState.m3A, y: appState.m3B, r: Math.max(0.2, appState.m3R), rCore: CORE_RADIUS };
+        let A = 3, B = -4, C = 12;
+        try {
+          if (appState.m3InputMode === 'eq') {
+            const parsed = SafeMathParser.parseLinearEquation(appState.m3EqText);
+            A = parsed.A; B = parsed.B; C = parsed.C;
+          } else {
+            A = SafeMathParser.evalScalar(appState.m3CoefAText);
+            B = SafeMathParser.evalScalar(appState.m3CoefBText);
+            C = SafeMathParser.evalScalar(appState.m3CoefCText);
+            if (A * A + B * B < 1e-12) throw new Error('Katsayılar sıfır olamaz');
+          }
+        } catch {
+          A = 3; B = -4; C = 12;
+        }
+        const norm = Math.hypot(A, B);
+        lineA = A / norm;
+        lineB = B / norm;
+        lineC = C / norm;
+
+        // Direction vector orthogonal to (A, B): (B, -A) or (-B, A)
+        // Pick base positive direction: +x if |B| >= 1e-6 else +y
+        let ux = -lineB;
+        let uy = lineA;
+        if (Math.abs(ux) >= 1e-6) {
+          if (ux < 0) { ux = -ux; uy = -uy; }
+        } else if (uy < 0) {
+          ux = -ux; uy = -uy;
+        }
+        u = { x: ux * appState.m3DirSign, y: uy * appState.m3DirSign };
+
+        if (Math.abs(lineB) >= 1e-6) {
+          const x0 = appState.m3StartParam;
+          const y0 = -(lineA * x0 + lineC) / lineB;
+          p0 = { x: x0, y: y0 };
+        } else {
+          const y0 = appState.m3StartParam;
+          const x0 = -lineC / lineA;
+          p0 = { x: x0, y: y0 };
+        }
+        slopeProdText = Math.abs(lineB) < 1e-5
+          ? `Düşey Doğru (x = ${formatNum(-lineC / lineA, 2)})`
+          : `mₜ = ${formatNum(-lineA / lineB, 2)}`;
+      }
+
+      // Vector from target center to P0
+      const wx = p0.x - target.x;
+      const wy = p0.y - target.y;
+      const wSq = wx * wx + wy * wy;
+      const sClosest = -(wx * u.x + wy * u.y);
+      const closestPt = { x: p0.x + sClosest * u.x, y: p0.y + sClosest * u.y };
+      const d = Math.hypot(closestPt.x - target.x, closestPt.y - target.y);
+      const diff = d - target.r;
+      const delta = 4 * (target.r * target.r - d * d);
+
+      // Intersections with capture circle
+      let intersections = [];
+      let s1 = null, s2 = null;
+      if (d < target.r) {
+        const h = Math.sqrt(Math.max(0, target.r * target.r - d * d));
+        s1 = sClosest - h;
+        s2 = sClosest + h;
+        intersections = [
+          { x: p0.x + s1 * u.x, y: p0.y + s1 * u.y, s: s1 },
+          { x: p0.x + s2 * u.x, y: p0.y + s2 * u.y, s: s2 }
+        ];
+      }
+
+      // Core impact parameter
+      let sCore = null;
+      if (d < target.rCore) {
+        const hCore = Math.sqrt(Math.max(0, target.rCore * target.rCore - d * d));
+        const sc = sClosest - hCore;
+        if (sClosest + hCore >= 0) {
+          sCore = Math.max(0, sc);
+        }
+      }
+
+      // Determine geometric/physical classification along forward ray (s >= 0)
+      let outcome = 'miss'; // lock | crash | deflect | miss
+      let statusLabel = 'Δ < 0 · Kayıp';
+      let badgeTone = 'neutral';
+
+      const startsInsideCapture = Math.sqrt(wSq) < target.r - TANGENT_TOL;
+      const startsInsideCore = Math.sqrt(wSq) < target.rCore;
+
+      if (startsInsideCore || (sCore !== null && sCore >= 0)) {
+        outcome = 'crash';
+        statusLabel = 'Δ > 0 · Çarpışma';
+        badgeTone = 'alert';
+      } else if (Math.abs(diff) <= TANGENT_TOL && sClosest > 0) {
+        if (departureValid) {
+          outcome = 'lock';
+          statusLabel = appState.mode === 2 ? 'Δ = 0 · Kilit Açıldı' : 'Δ = 0 · Teğet Kilit';
+          badgeTone = 'lock';
+        } else {
+          outcome = 'deflect';
+          statusLabel = 'Çıkış Teğeti Hatalı';
+          badgeTone = 'alert';
+        }
+      } else if ((d < target.r - TANGENT_TOL && s2 !== null && s2 > 0) || startsInsideCapture) {
+        outcome = 'deflect';
+        statusLabel = 'Δ > 0 · Kesen';
+        badgeTone = 'alert';
+      } else {
+        outcome = 'miss';
+        statusLabel = sClosest <= 0 && Math.abs(diff) <= TANGENT_TOL ? 'Ters Yön · Kayıp' : 'Δ < 0 · Kayıp';
+        badgeTone = 'neutral';
+      }
+
+      return {
+        hasSource,
+        source,
+        target,
+        p0,
+        u,
+        lineA,
+        lineB,
+        lineC,
+        eqLabel: formatLineEquation(lineA, lineB, lineC),
+        sClosest,
+        closestPt,
+        d,
+        diff,
+        delta,
+        intersections,
+        s1,
+        s2,
+        sCore,
+        outcome,
+        statusLabel,
+        badgeTone,
+        departureValid,
+        previewVisible,
+        slopeProdText
+      };
+    }
+
+    // =========================================================================
+    // 3. THREE.JS 3D ECLIPTIC SPACE SCENE
+    // =========================================================================
+    const sceneContainer = document.getElementById('sceneContainer');
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    sceneContainer.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x141414);
+    scene.fog = new THREE.Fog(0x141414, 48, 105);
+
+    const camera = new THREE.PerspectiveCamera(44, 1, 0.1, 220);
+    camera.position.set(-1, 18, 16);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+    controls.minDistance = 5;
+    controls.maxDistance = 65;
+    controls.maxPolarAngle = Math.PI * 0.485;
+
+    // Lights
+    scene.add(new THREE.AmbientLight(0xffffff, 0.58));
+    scene.add(new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 0.45));
+    const sunLight = new THREE.DirectionalLight(0xffffff, 1.45);
+    sunLight.position.set(14, 24, 14);
+    scene.add(sunLight);
+
+    // Coordinate Plane & Axes (analytical (x, y) -> 3D (x, 0, -y))
+    function to3D(x, y, height = 0) {
+      return new THREE.Vector3(x, height, -y);
+    }
+
+    function buildEclipticGrid() {
+      const group = new THREE.Group();
+      const minorVerts = [];
+      const majorVerts = [];
+      const bound = 28;
+      for (let i = -bound; i <= bound; i++) {
+        const targetArr = i % 5 === 0 ? majorVerts : minorVerts;
+        targetArr.push(i, -0.02, -bound, i, -0.02, bound);
+        targetArr.push(-bound, -0.02, i, bound, -0.02, i);
+      }
+      const minorGeo = new THREE.BufferGeometry();
+      minorGeo.setAttribute('position', new THREE.Float32BufferAttribute(minorVerts, 3));
+      group.add(new THREE.LineSegments(minorGeo, new THREE.LineBasicMaterial({ color: 0x202329 })));
+
+      const majorGeo = new THREE.BufferGeometry();
+      majorGeo.setAttribute('position', new THREE.Float32BufferAttribute(majorVerts, 3));
+      group.add(new THREE.LineSegments(majorGeo, new THREE.LineBasicMaterial({ color: 0x2f3540 })));
+
+      // X and Y coordinate axes
+      const xAxisGeo = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(-bound, -0.01, 0),
+        new THREE.Vector3(bound, -0.01, 0)
+      ]);
+      group.add(new THREE.Line(xAxisGeo, new THREE.LineBasicMaterial({ color: 0x525d70 })));
+
+      const yAxisGeo = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(0, -0.01, bound),
+        new THREE.Vector3(0, -0.01, -bound)
+      ]);
+      group.add(new THREE.Line(yAxisGeo, new THREE.LineBasicMaterial({ color: 0x525d70 })));
+      return group;
+    }
+    scene.add(buildEclipticGrid());
+
+    function makeSpriteLabel(text, color = '#e5e7eb') {
+      const canvas = document.createElement('canvas');
+      canvas.width = 256;
+      canvas.height = 64;
+      const ctx = canvas.getContext('2d');
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.minFilter = THREE.LinearFilter;
+      const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+      const sprite = new THREE.Sprite(mat);
+      sprite.scale.set(3.2, 0.8, 1);
+      sprite.userData = { canvas, ctx, tex, lastText: '', color };
+      updateSpriteLabel(sprite, text, color);
+      return sprite;
+    }
+
+    function updateSpriteLabel(sprite, text, color) {
+      const ud = sprite.userData;
+      if (ud.lastText === text && ud.color === color) return;
+      ud.lastText = text;
+      ud.color = color;
+      const { ctx, canvas, tex } = ud;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.font = '600 24px "Inter Tight", Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = 'rgba(20, 20, 20, 0.78)';
+      const w = Math.min(244, ctx.measureText(text).width + 24);
+      const x = (canvas.width - w) / 2;
+      ctx.beginPath();
+      ctx.roundRect(x, 12, w, 40, 8);
+      ctx.fill();
+      ctx.fillStyle = color;
+      ctx.fillText(text, canvas.width / 2, 32);
+      tex.needsUpdate = true;
+    }
+
+    // Source Planet & Orbit Group
+    const sourceGroup = new THREE.Group();
+    const sourcePlanetMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(0.55, 32, 24),
+      new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.35, metalness: 0.25, emissive: 0x0c4a6e, emissiveIntensity: 0.45 })
+    );
+    sourceGroup.add(sourcePlanetMesh);
+
+    const sourceOrbitGeo = new THREE.BufferGeometry();
+    const sourceOrbitLine = new THREE.LineLoop(sourceOrbitGeo, new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.82 }));
+    scene.add(sourceOrbitLine);
+
+    const sourceLabel = makeSpriteLabel('C₁(-5, 0)', '#7dd3fc');
+    scene.add(sourceLabel);
+    scene.add(sourceGroup);
+
+    // Target Planet Core & Capture Orbit
+    const targetGroup = new THREE.Group();
+    const targetCoreMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(CORE_RADIUS, 36, 28),
+      new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.52, metalness: 0.18, emissive: 0x7f1d1d, emissiveIntensity: 0.5 })
+    );
+    targetGroup.add(targetCoreMesh);
+
+    const targetHaloMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(CORE_RADIUS * 1.12, 32, 24),
+      new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.16, depthWrite: false })
+    );
+    targetGroup.add(targetHaloMesh);
+
+    const targetOrbitGeo = new THREE.BufferGeometry();
+    const targetOrbitMat = new THREE.LineBasicMaterial({ color: 0x0275fd, transparent: true, opacity: 0.95 });
+    const targetOrbitLine = new THREE.LineLoop(targetOrbitGeo, targetOrbitMat);
+    scene.add(targetOrbitLine);
+
+    const targetRingBandMat = new THREE.MeshBasicMaterial({
+      color: 0x0275fd,
+      transparent: true,
+      opacity: 0.12,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    const targetRingBand = new THREE.Mesh(new THREE.RingGeometry(0.98, 1.02, 128), targetRingBandMat);
+    targetRingBand.rotation.x = -Math.PI / 2;
+    scene.add(targetRingBand);
+
+    const targetLabel = makeSpriteLabel('Hedef (5, 2)', '#93c5fd');
+    scene.add(targetLabel);
+    scene.add(targetGroup);
+
+    // Analytical Vector Lines in 3D (Radius vector, Tangent ray, Perpendicular d, Right-angle marks)
+    const radialLineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+    const radialLine = new THREE.Line(radialLineGeo, new THREE.LineBasicMaterial({ color: 0xa78bfa, transparent: true, opacity: 0.85 }));
+    scene.add(radialLine);
+
+    const rayLineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+    const rayLineMat = new THREE.LineBasicMaterial({ color: 0x10b981, transparent: true, opacity: 0.92 });
+    const rayLine = new THREE.Line(rayLineGeo, rayLineMat);
+    scene.add(rayLine);
+
+    const backRayGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+    const backRayLine = new THREE.Line(backRayGeo, new THREE.LineDashedMaterial({ color: 0x64748b, dashSize: 0.4, gapSize: 0.3, transparent: true, opacity: 0.45 }));
+    scene.add(backRayLine);
+
+    const perpLineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+    const perpLineMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.9 });
+    const perpLine = new THREE.Line(perpLineGeo, perpLineMat);
+    scene.add(perpLine);
+
+    const p0RightAngleGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]);
+    const p0RightAngle = new THREE.Line(p0RightAngleGeo, new THREE.LineBasicMaterial({ color: 0xa78bfa, transparent: true, opacity: 0.9 }));
+    scene.add(p0RightAngle);
+
+    const hRightAngleGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]);
+    const hRightAngle = new THREE.Line(hRightAngleGeo, new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.9 }));
+    scene.add(hRightAngle);
+
+    // Marker spheres for P0, H, K1, K2
+    function makeMarker(color, r = 0.16) {
+      return new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), new THREE.MeshBasicMaterial({ color }));
+    }
+    const p0Marker = makeMarker(0x38bdf8, 0.14);
+    const hMarker = makeMarker(0x10b981, 0.16);
+    const k1Marker = makeMarker(0xf59e0b, 0.16);
+    const k2Marker = makeMarker(0xf59e0b, 0.16);
+    scene.add(p0Marker, hMarker, k1Marker, k2Marker);
+
+    // Space Probe Group (nose points along local +X)
+    const probeGroup = new THREE.Group();
+    const probeSpinGroup = new THREE.Group(); // rotates around X axis for visual life
+    probeGroup.add(probeSpinGroup);
+
+    const hullMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.72, roughness: 0.24 });
+    const noseMat = new THREE.MeshStandardMaterial({ color: 0x0275fd, metalness: 0.4, roughness: 0.3, emissive: 0x0275fd, emissiveIntensity: 0.25 });
+    const panelMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, metalness: 0.6, roughness: 0.25, emissive: 0x1e3a8a, emissiveIntensity: 0.35 });
+
+    const bodyCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.64, 16), hullMat);
+    bodyCyl.rotation.z = -Math.PI / 2;
+    probeSpinGroup.add(bodyCyl);
+
+    const noseCone = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.32, 16), noseMat);
+    noseCone.rotation.z = -Math.PI / 2;
+    noseCone.position.x = 0.48;
+    probeSpinGroup.add(noseCone);
+
+    const wingLeft = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.02, 0.95), panelMat);
+    wingLeft.position.z = -0.55;
+    const wingRight = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.02, 0.95), panelMat);
+    wingRight.position.z = 0.55;
+    probeSpinGroup.add(wingLeft, wingRight);
+
+    const thrusterBell = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.11, 0.17, 0.14, 14),
+      new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.8, roughness: 0.3 })
+    );
+    thrusterBell.rotation.z = -Math.PI / 2;
+    thrusterBell.position.x = -0.38;
+    probeSpinGroup.add(thrusterBell);
+
+    const flameMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.9 });
+    const flameCone = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.52, 12), flameMat);
+    flameCone.rotation.z = Math.PI / 2;
+    flameCone.position.x = -0.68;
+    flameCone.visible = false;
+    probeGroup.add(flameCone);
+    scene.add(probeGroup);
+
+    // Active Flight Trail Line
+    const MAX_TRAIL = 520;
+    const trailArray = new Float32Array(MAX_TRAIL * 3);
+    const trailGeo = new THREE.BufferGeometry();
+    trailGeo.setAttribute('position', new THREE.BufferAttribute(trailArray, 3));
+    trailGeo.setDrawRange(0, 0);
+    const trailMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.95 });
+    const trailLine = new THREE.Line(trailGeo, trailMat);
+    scene.add(trailLine);
+
+    // Lightweight Effect Ring + Explosion Particle Pool
+    const pulseRingMat = new THREE.MeshBasicMaterial({ color: 0x10b981, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false });
+    const pulseRing = new THREE.Mesh(new THREE.RingGeometry(0.25, 0.38, 48), pulseRingMat);
+    pulseRing.rotation.x = -Math.PI / 2;
+    pulseRing.visible = false;
+    scene.add(pulseRing);
+
+    const PARTICLE_COUNT = 36;
+    const particlePos = new Float32Array(PARTICLE_COUNT * 3);
+    const particleVel = [];
+    for (let i = 0; i < PARTICLE_COUNT; i++) particleVel.push(new THREE.Vector3());
+    const particleGeo = new THREE.BufferGeometry();
+    particleGeo.setAttribute('position', new THREE.BufferAttribute(particlePos, 3));
+    const particleMat = new THREE.PointsMaterial({ color: 0xf97316, size: 0.24, transparent: true, opacity: 0 });
+    const explosionPoints = new THREE.Points(particleGeo, particleMat);
+    explosionPoints.visible = false;
+    scene.add(explosionPoints);
+
+    let effectClock = 0;
+    let effectActive = false;
+    let effectKind = 'none'; // lock | crash | deflect
+
+    function triggerEffect(kind, x, y) {
+      effectKind = kind;
+      effectClock = 0;
+      effectActive = true;
+      pulseRing.position.copy(to3D(x, y, 0.04));
+      pulseRing.scale.set(1, 1, 1);
+      pulseRing.visible = true;
+      pulseRingMat.opacity = 0.95;
+      pulseRingMat.color.setHex(kind === 'lock' ? 0x10b981 : kind === 'crash' ? 0xef4444 : 0xf59e0b);
+
+      if (kind === 'crash') {
+        explosionPoints.visible = true;
+        particleMat.opacity = 1;
+        for (let i = 0; i < PARTICLE_COUNT; i++) {
+          const ang = (i / PARTICLE_COUNT) * Math.PI * 2 + Math.random() * 0.4;
+          const spd = 1.6 + Math.random() * 4.2;
+          const vy = (Math.random() - 0.2) * 3.0;
+          particlePos[i * 3] = x;
+          particlePos[i * 3 + 1] = 0.08;
+          particlePos[i * 3 + 2] = -y;
+          particleVel[i].set(Math.cos(ang) * spd, vy, -Math.sin(ang) * spd);
+        }
+        particleGeo.attributes.position.needsUpdate = true;
+      } else {
+        explosionPoints.visible = false;
+      }
+    }
+
+    function clearEffects() {
+      effectActive = false;
+      pulseRing.visible = false;
+      explosionPoints.visible = false;
+    }
+
+    let lastSourceCache = '';
+    let lastTargetCache = '';
+
+    function buildCircleVerts(cx, cy, r, segments) {
+      const pts = [];
+      for (let i = 0; i < segments; i++) {
+        const a = (i / segments) * Math.PI * 2;
+        pts.push(cx + r * Math.cos(a), 0.02, -(cy + r * Math.sin(a)));
+      }
+      return pts;
+    }
+
+    function updateSceneGeometry(geo) {
+      // Source planet & circle
+      sourceGroup.visible = geo.hasSource;
+      sourceOrbitLine.visible = geo.hasSource;
+      sourceLabel.visible = geo.hasSource;
+      if (geo.hasSource) {
+        sourceGroup.position.copy(to3D(geo.source.x, geo.source.y, 0));
+        sourceLabel.position.copy(to3D(geo.source.x, geo.source.y - 1.15, 0.3));
+        updateSpriteLabel(sourceLabel, `C₁(${geo.source.x}, ${geo.source.y})`, '#7dd3fc');
+        const sKey = `${geo.source.x},${geo.source.y},${geo.source.r}`;
+        if (sKey !== lastSourceCache) {
+          lastSourceCache = sKey;
+          sourceOrbitGeo.setAttribute('position', new THREE.Float32BufferAttribute(buildCircleVerts(geo.source.x, geo.source.y, geo.source.r, 128), 3));
+        }
+      }
+
+      // Target planet & capture ring
+      targetGroup.position.copy(to3D(geo.target.x, geo.target.y, 0));
+      targetLabel.position.copy(to3D(geo.target.x, geo.target.y - 1.25, 0.3));
+      updateSpriteLabel(targetLabel, `Hedef (${formatNum(geo.target.x, 1)}, ${formatNum(geo.target.y, 1)})`, '#93c5fd');
+
+      const tKey = `${geo.target.x},${geo.target.y},${geo.target.r}`;
+      if (tKey !== lastTargetCache) {
+        lastTargetCache = tKey;
+        targetOrbitGeo.setAttribute('position', new THREE.Float32BufferAttribute(buildCircleVerts(geo.target.x, geo.target.y, geo.target.r, 160), 3));
+        targetRingBand.geometry.dispose();
+        targetRingBand.geometry = new THREE.RingGeometry(Math.max(0.05, geo.target.r - 0.07), geo.target.r + 0.07, 144);
+      }
+      targetRingBand.position.copy(to3D(geo.target.x, geo.target.y, 0.01));
+
+      const ringColor = geo.previewVisible && geo.outcome === 'lock' ? 0x10b981 : 0x0275fd;
+      targetOrbitMat.color.setHex(ringColor);
+      targetRingBandMat.color.setHex(ringColor);
+
+      // P0 marker
+      p0Marker.position.copy(to3D(geo.p0.x, geo.p0.y, 0.04));
+
+      // Radial line (in modes 1 & 2)
+      radialLine.visible = geo.hasSource;
+      if (geo.hasSource) {
+        const rp = radialLineGeo.attributes.position;
+        rp.setXYZ(0, geo.source.x, 0.03, -geo.source.y);
+        rp.setXYZ(1, geo.p0.x, 0.03, -geo.p0.y);
+        rp.needsUpdate = true;
+      }
+
+      // Preview-dependent vectors (hidden in Mode 2 until Test Et)
+      const showRay = geo.previewVisible;
+      rayLine.visible = showRay;
+      backRayLine.visible = showRay;
+      perpLine.visible = showRay;
+      hRightAngle.visible = showRay && geo.d > 0.18;
+      p0RightAngle.visible = showRay && geo.hasSource && geo.departureValid;
+      hMarker.visible = showRay;
+
+      if (showRay) {
+        const rayCol = geo.outcome === 'lock' ? 0x10b981 : geo.outcome === 'crash' ? 0xef4444 : geo.outcome === 'deflect' ? 0xf59e0b : 0x94a3b8;
+        rayLineMat.color.setHex(rayCol);
+
+        const rayLen = Math.max(28, geo.sClosest + 16);
+        const endPt = to3D(geo.p0.x + geo.u.x * rayLen, geo.p0.y + geo.u.y * rayLen, 0.04);
+        const startPt = to3D(geo.p0.x, geo.p0.y, 0.04);
+        const rp = rayLineGeo.attributes.position;
+        rp.setXYZ(0, startPt.x, startPt.y, startPt.z);
+        rp.setXYZ(1, endPt.x, endPt.y, endPt.z);
+        rp.needsUpdate = true;
+
+        const bEnd = to3D(geo.p0.x - geo.u.x * 16, geo.p0.y - geo.u.y * 16, 0.03);
+        const bp = backRayGeo.attributes.position;
+        bp.setXYZ(0, startPt.x, startPt.y, startPt.z);
+        bp.setXYZ(1, bEnd.x, bEnd.y, bEnd.z);
+        bp.needsUpdate = true;
+        backRayLine.computeLineDistances();
+
+        // Perpendicular d segment from target center to closestPt H
+        const pp = perpLineGeo.attributes.position;
+        pp.setXYZ(0, geo.target.x, 0.05, -geo.target.y);
+        pp.setXYZ(1, geo.closestPt.x, 0.05, -geo.closestPt.y);
+        pp.needsUpdate = true;
+        perpLineMat.color.setHex(geo.outcome === 'lock' ? 0x10b981 : 0x38bdf8);
+
+        hMarker.position.copy(to3D(geo.closestPt.x, geo.closestPt.y, 0.05));
+        hMarker.material.color.setHex(geo.outcome === 'lock' ? 0x10b981 : 0x38bdf8);
+
+        // 90-degree square at H
+        if (geo.d > 0.18) {
+          const s = 0.34;
+          const nx = (geo.target.x - geo.closestPt.x) / geo.d;
+          const ny = (geo.target.y - geo.closestPt.y) / geo.d;
+          const dirSign = geo.sClosest >= 0 ? -1 : 1;
+          const tx = geo.u.x * dirSign;
+          const ty = geo.u.y * dirSign;
+          const hp = hRightAngleGeo.attributes.position;
+          const pA = to3D(geo.closestPt.x + tx * s, geo.closestPt.y + ty * s, 0.06);
+          const pB = to3D(geo.closestPt.x + tx * s + nx * s, geo.closestPt.y + ty * s + ny * s, 0.06);
+          const pC = to3D(geo.closestPt.x + nx * s, geo.closestPt.y + ny * s, 0.06);
+          hp.setXYZ(0, pA.x, pA.y, pA.z);
+          hp.setXYZ(1, pB.x, pB.y, pB.z);
+          hp.setXYZ(2, pC.x, pC.y, pC.z);
+          hp.needsUpdate = true;
+        }
+
+        // 90-degree square at P0
+        if (geo.hasSource && geo.departureValid) {
+          const s = 0.32;
+          const rLen = Math.hypot(geo.source.x - geo.p0.x, geo.source.y - geo.p0.y) || 1;
+          const rx = (geo.source.x - geo.p0.x) / rLen;
+          const ry = (geo.source.y - geo.p0.y) / rLen;
+          const pA = to3D(geo.p0.x + geo.u.x * s, geo.p0.y + geo.u.y * s, 0.06);
+          const pB = to3D(geo.p0.x + geo.u.x * s + rx * s, geo.p0.y + geo.u.y * s + ry * s, 0.06);
+          const pC = to3D(geo.p0.x + rx * s, geo.p0.y + ry * s, 0.06);
+          const pp0 = p0RightAngleGeo.attributes.position;
+          pp0.setXYZ(0, pA.x, pA.y, pA.z);
+          pp0.setXYZ(1, pB.x, pB.y, pB.z);
+          pp0.setXYZ(2, pC.x, pC.y, pC.z);
+          pp0.needsUpdate = true;
+        }
+
+        // Intersection markers K1, K2 when secant (Delta > 0 and not locked)
+        const showSecants = geo.intersections.length === 2 && geo.outcome !== 'lock';
+        k1Marker.visible = showSecants;
+        k2Marker.visible = showSecants;
+        if (showSecants) {
+          k1Marker.position.copy(to3D(geo.intersections[0].x, geo.intersections[0].y, 0.06));
+          k2Marker.position.copy(to3D(geo.intersections[1].x, geo.intersections[1].y, 0.06));
+        }
+      } else {
+        k1Marker.visible = false;
+        k2Marker.visible = false;
+      }
+
+      if (appState.simState === 'idle') {
+        appState.probePos = { x: geo.p0.x, y: geo.p0.y };
+        appState.probeDir = { x: geo.u.x, y: geo.u.y };
+        probeGroup.visible = true;
+        flameCone.visible = false;
+      }
+    }
+
+    // Smooth camera preset interpolation
+    let camAnim = null;
+    function setCameraPreset(preset, geo) {
+      appState.lastCamPreset = preset;
+      document.querySelectorAll('.cam-btn').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.cam === preset);
+      });
+
+      const minX = Math.min(geo.p0.x, geo.target.x - geo.target.r, geo.hasSource ? geo.source.x - geo.source.r : geo.p0.x);
+      const maxX = Math.max(geo.p0.x, geo.target.x + geo.target.r, geo.hasSource ? geo.source.x + geo.source.r : geo.p0.x);
+      const minY = Math.min(geo.p0.y, geo.target.y - geo.target.r, geo.hasSource ? geo.source.y - geo.source.r : geo.p0.y);
+      const maxY = Math.max(geo.p0.y, geo.target.y + geo.target.r, geo.hasSource ? geo.source.y + geo.source.r : geo.p0.y);
+
+      const cx = (minX + maxX) * 0.5;
+      const cy = (minY + maxY) * 0.5;
+      const span = Math.max(14, Math.min(34, Math.max(maxX - minX, maxY - minY) * 1.15));
+
+      const targetPos = to3D(cx, cy, 0);
+      let camPos;
+      if (preset === 'top') {
+        camPos = new THREE.Vector3(cx, span * 1.28, -cy + 0.02);
+      } else if (preset === 'focus') {
+        camPos = new THREE.Vector3(geo.target.x - 1.5, Math.max(10, geo.target.r * 2.4), -(geo.target.y) + Math.max(9, geo.target.r * 2.0));
+        targetPos.copy(to3D(geo.target.x, geo.target.y, 0));
+      } else {
+        camPos = new THREE.Vector3(cx - 1.4, span * 0.85, -cy + span * 0.72);
+      }
+
+      camAnim = {
+        t: 0,
+        dur: 0.42,
+        fromPos: camera.position.clone(),
+        toPos: camPos,
+        fromTarget: controls.target.clone(),
+        toTarget: targetPos
+      };
+    }
+
+    controls.addEventListener('start', () => {
+      camAnim = null;
+    });
+
+    // ResizeObserver for 3D viewport
+    const sceneRO = new ResizeObserver(() => {
+      const w = sceneContainer.clientWidth;
+      const h = sceneContainer.clientHeight;
+      if (w > 0 && h > 0) {
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h, false);
+      }
+    });
+    sceneRO.observe(sceneContainer);
+
+    // =========================================================================
+    // 4. 2D ANALYTICAL RADAR & DISCRIMINANT BAROMETER CANVAS
+    // =========================================================================
+    const radarWrap = document.getElementById('radarWrap');
+    const radarCanvas = document.getElementById('radarCanvas');
+    const radarCtx = radarCanvas.getContext('2d');
+
+    const radarRO = new ResizeObserver(() => {
+      const w = radarWrap.clientWidth;
+      const h = radarWrap.clientHeight;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      if (w > 0 && h > 0) {
+        radarCanvas.width = Math.round(w * dpr);
+        radarCanvas.height = Math.round(h * dpr);
+      }
+    });
+    radarRO.observe(radarWrap);
+
+    function drawRightAngle2D(ctx, px, py, ux, uy, vx, vy, size = 9) {
+      ctx.beginPath();
+      ctx.moveTo(px + ux * size, py + uy * size);
+      ctx.lineTo(px + (ux + vx) * size, py + (uy + vy) * size);
+      ctx.lineTo(px + vx * size, py + vy * size);
+      ctx.stroke();
+    }
+
+    function drawRadarAndBarometer(geo) {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const W = radarCanvas.width / dpr;
+      const H = radarCanvas.height / dpr;
+      if (W <= 0 || H <= 0) return;
+
+      const ctx = radarCtx;
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, W, H);
+
+      const barHeight = Math.max(88, Math.min(108, H * 0.30));
+      const radarH = H - barHeight;
+
+      // ---- TOP REGION: 2D ANALYTICAL RADAR ----
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, W, radarH);
+      ctx.clip();
+
+      ctx.fillStyle = '#fcfcfc';
+      ctx.fillRect(0, 0, W, radarH);
+
+      // Compute clean stable bounding box per mode
+      let minX, maxX, minY, maxY;
+      if (appState.mode === 1) {
+        const padR = Math.max(4.5, geo.target.r + 1.2);
+        minX = -8.5;
+        maxX = Math.max(11.5, geo.target.x + padR);
+        minY = Math.min(-4.8, geo.target.y - padR);
+        maxY = Math.max(7.2, geo.target.y + padR);
+      } else if (appState.mode === 2) {
+        const padR = Math.max(8.5, geo.target.r + 1.4);
+        minX = -6.8;
+        maxX = Math.max(17.5, geo.target.x + padR);
+        minY = Math.min(-6.5, geo.target.y - padR);
+        maxY = Math.max(15.2, geo.target.y + padR);
+      } else {
+        const ptsX = [geo.p0.x, geo.target.x - geo.target.r, geo.target.x + geo.target.r, geo.closestPt.x];
+        const ptsY = [geo.p0.y, geo.target.y - geo.target.r, geo.target.y + geo.target.r, geo.closestPt.y];
+        minX = Math.min(...ptsX) - 2.5;
+        maxX = Math.max(...ptsX) + 2.5;
+        minY = Math.min(...ptsY) - 2.5;
+        maxY = Math.max(...ptsY) + 2.5;
+      }
+
+      const spanX = Math.max(4, maxX - minX);
+      const spanY = Math.max(4, maxY - minY);
+      const padPx = 18;
+      const scale = Math.min((W - padPx * 2) / spanX, (radarH - padPx * 2) / spanY);
+      const worldCx = (minX + maxX) * 0.5;
+      const worldCy = (minY + maxY) * 0.5;
+
+      const toPxX = (x) => W * 0.5 + (x - worldCx) * scale;
+      const toPxY = (y) => radarH * 0.5 - (y - worldCy) * scale;
+
+      // Grid lines
+      const gridStep = spanX > 22 ? 2 : 1;
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = '#f0f0f0';
+      const gxStart = Math.floor((worldCx - W / (2 * scale)) / gridStep) * gridStep;
+      const gxEnd = Math.ceil((worldCx + W / (2 * scale)) / gridStep) * gridStep;
+      const gyStart = Math.floor((worldCy - radarH / (2 * scale)) / gridStep) * gridStep;
+      const gyEnd = Math.ceil((worldCy + radarH / (2 * scale)) / gridStep) * gridStep;
+
+      ctx.beginPath();
+      for (let gx = gxStart; gx <= gxEnd; gx += gridStep) {
+        const px = toPxX(gx);
+        ctx.moveTo(px, 0);
+        ctx.lineTo(px, radarH);
+      }
+      for (let gy = gyStart; gy <= gyEnd; gy += gridStep) {
+        const py = toPxY(gy);
+        ctx.moveTo(0, py);
+        ctx.lineTo(W, py);
+      }
+      ctx.stroke();
+
+      // Main X / Y Axes
+      ctx.strokeStyle = '#d4d4d4';
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      const ox = toPxX(0);
+      const oy = toPxY(0);
+      if (ox >= 0 && ox <= W) { ctx.moveTo(ox, 0); ctx.lineTo(ox, radarH); }
+      if (oy >= 0 && oy <= radarH) { ctx.moveTo(0, oy); ctx.lineTo(W, oy); }
+      ctx.stroke();
+
+      // Source circle & center
+      if (geo.hasSource) {
+        const sx = toPxX(geo.source.x);
+        const sy = toPxY(geo.source.y);
+        ctx.strokeStyle = '#64748b';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(sx, sy, geo.source.r * scale, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = '#475569';
+        ctx.beginPath();
+        ctx.arc(sx, sy, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Source radial vector C1 -> P0
+        const p0x = toPxX(geo.p0.x);
+        const p0y = toPxY(geo.p0.y);
+        ctx.strokeStyle = '#7c3aed';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(p0x, p0y);
+        ctx.stroke();
+      }
+
+      // Target Core (r_ic = 0.8) & Target Capture Circle (r2)
+      const tx = toPxX(geo.target.x);
+      const ty = toPxY(geo.target.y);
+
+      ctx.fillStyle = 'rgba(239, 68, 68, 0.14)';
+      ctx.strokeStyle = '#dc2626';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(tx, ty, geo.target.rCore * scale, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      const lockColor = geo.previewVisible && geo.outcome === 'lock' ? '#16a34a' : '#0275fd';
+      ctx.strokeStyle = lockColor;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(tx, ty, geo.target.r * scale, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Center dot & label
+      ctx.fillStyle = '#0275fd';
+      ctx.beginPath();
+      ctx.arc(tx, ty, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Draw r2 reference radius (angled cleanly opposite to d vector to prevent overlap)
+      let rAngle = -Math.PI * 0.25;
+      if (geo.previewVisible && geo.d > 0.25) {
+        const hxTmp = toPxX(geo.closestPt.x);
+        const hyTmp = toPxY(geo.closestPt.y);
+        const hScreenAng = Math.atan2(ty - hyTmp, hxTmp - tx);
+        rAngle = hScreenAng + Math.PI * 0.85;
+      }
+      const rxEnd = tx + Math.cos(rAngle) * geo.target.r * scale;
+      const ryEnd = ty - Math.sin(rAngle) * geo.target.r * scale;
+      ctx.save();
+      ctx.setLineDash([3, 3]);
+      ctx.strokeStyle = 'rgba(2, 117, 253, 0.55)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(tx, ty);
+      ctx.lineTo(rxEnd, ryEnd);
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.font = '600 11px Inter, sans-serif';
+      ctx.fillStyle = '#0275fd';
+      const rLabX = tx + Math.cos(rAngle) * geo.target.r * scale * 0.66;
+      const rLabY = ty - Math.sin(rAngle) * geo.target.r * scale * 0.66;
+      ctx.textAlign = Math.cos(rAngle) >= 0 ? 'left' : 'right';
+      ctx.fillText(`r₂=${formatNum(geo.target.r, 2)}`, rLabX + (Math.cos(rAngle) >= 0 ? 4 : -4), rLabY + (Math.sin(rAngle) >= 0 ? -4 : 11));
+      ctx.textAlign = 'left';
+
+      if (geo.previewVisible) {
+        const p0x = toPxX(geo.p0.x);
+        const p0y = toPxY(geo.p0.y);
+        const hx = toPxX(geo.closestPt.x);
+        const hy = toPxY(geo.closestPt.y);
+
+        // Full analytical line (dashed extension behind P0)
+        const bigL = Math.max(spanX, spanY) * 1.8;
+        ctx.save();
+        ctx.setLineDash([4, 4]);
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.moveTo(toPxX(geo.p0.x - geo.u.x * bigL), toPxY(geo.p0.y - geo.u.y * bigL));
+        ctx.lineTo(p0x, p0y);
+        ctx.stroke();
+        ctx.restore();
+
+        // Forward trajectory ray
+        const rayCol = geo.outcome === 'lock' ? '#16a34a' : geo.outcome === 'crash' ? '#dc2626' : geo.outcome === 'deflect' ? '#d97706' : '#475569';
+        ctx.strokeStyle = rayCol;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(p0x, p0y);
+        ctx.lineTo(toPxX(geo.p0.x + geo.u.x * bigL), toPxY(geo.p0.y + geo.u.y * bigL));
+        ctx.stroke();
+
+        // Perpendicular distance d from target center to H
+        ctx.save();
+        ctx.setLineDash([4, 3]);
+        ctx.strokeStyle = geo.outcome === 'lock' ? '#16a34a' : '#0275fd';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(tx, ty);
+        ctx.lineTo(hx, hy);
+        ctx.stroke();
+        ctx.restore();
+
+        // 90-degree right angle symbol at H (screen coords: +y is downward!)
+        if (geo.d > 0.18) {
+          const ndx = (tx - hx) / Math.hypot(tx - hx, ty - hy);
+          const ndy = (ty - hy) / Math.hypot(tx - hx, ty - hy);
+          const dirS = geo.sClosest >= 0 ? -1 : 1;
+          const tux = geo.u.x * dirS;
+          const tuy = -geo.u.y * dirS;
+          ctx.strokeStyle = geo.outcome === 'lock' ? '#16a34a' : '#0275fd';
+          ctx.lineWidth = 1.3;
+          drawRightAngle2D(ctx, hx, hy, tux, tuy, ndx, ndy, 8);
+        }
+
+        // 90-degree right angle symbol at P0 if valid source tangent
+        if (geo.hasSource && geo.departureValid) {
+          const sx = toPxX(geo.source.x);
+          const sy = toPxY(geo.source.y);
+          const rLen = Math.hypot(sx - p0x, sy - p0y) || 1;
+          ctx.strokeStyle = '#7c3aed';
+          ctx.lineWidth = 1.3;
+          drawRightAngle2D(ctx, p0x, p0y, geo.u.x, -geo.u.y, (sx - p0x) / rLen, (sy - p0y) / rLen, 8);
+        }
+
+        // Distance label d (offset perpendicular to C2->H away from center)
+        ctx.font = '600 11px Inter, sans-serif';
+        ctx.fillStyle = geo.outcome === 'lock' ? '#16a34a' : '#222222';
+        const dSegLen = Math.hypot(hx - tx, hy - ty) || 1;
+        const dNx = -(hy - ty) / dSegLen;
+        const dNy = (hx - tx) / dSegLen;
+        ctx.textAlign = 'center';
+        ctx.fillText(`d=${formatNum(geo.d, 2)}`, (tx + hx) * 0.5 + dNx * 12, (ty + hy) * 0.5 + dNy * 12 + 4);
+        ctx.textAlign = 'left';
+
+        // Intersection dots K1, K2
+        if (geo.intersections.length === 2 && geo.outcome !== 'lock') {
+          ctx.fillStyle = '#d97706';
+          for (const kpt of geo.intersections) {
+            ctx.beginPath();
+            ctx.arc(toPxX(kpt.x), toPxY(kpt.y), 3.6, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        // Closest point H dot
+        ctx.fillStyle = geo.outcome === 'lock' ? '#16a34a' : '#0275fd';
+        ctx.beginPath();
+        ctx.arc(hx, hy, 3.8, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        // Mode 2 pre-test overlay badge inside radar
+        const pillW = Math.min(W - 32, 260);
+        const pillX = (W - pillW) * 0.5;
+        const pillY = radarH - 36;
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+        ctx.strokeStyle = '#e6e6e6';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.roundRect(pillX, pillY, pillW, 26, 4);
+        ctx.fill();
+        ctx.stroke();
+        ctx.font = '600 11px "Inter Tight", Inter, sans-serif';
+        ctx.fillStyle = '#555555';
+        ctx.textAlign = 'center';
+        ctx.fillText('Işın önizlemesi kapalı — mₜ ve r₂ ile Test Et', W * 0.5, pillY + 17);
+        ctx.textAlign = 'left';
+      }
+
+      // Release point P0 & live probe dot
+      const p0x = toPxX(geo.p0.x);
+      const p0y = toPxY(geo.p0.y);
+      ctx.fillStyle = '#222222';
+      ctx.beginPath();
+      ctx.arc(p0x, p0y, 4, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.font = '600 11px Inter, sans-serif';
+      ctx.fillStyle = '#222222';
+      ctx.fillText(`P₀`, p0x + 6, p0y - 6);
+
+      if (appState.simState !== 'idle') {
+        const prx = toPxX(appState.probePos.x);
+        const pry = toPxY(appState.probePos.y);
+        ctx.fillStyle = appState.simState === 'crashed' ? '#dc2626' : '#0275fd';
+        ctx.beginPath();
+        ctx.arc(prx, pry, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Top-left Equation Telemetry Pill inside Radar
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+      ctx.strokeStyle = '#ededed';
+      ctx.lineWidth = 1;
+      const eqStr = geo.previewVisible
+        ? `${geo.eqLabel}  ·  P₀(${formatNum(geo.p0.x, 2)}, ${formatNum(geo.p0.y, 2)})`
+        : `P₀(${formatNum(geo.p0.x, 1)}, ${formatNum(geo.p0.y, 1)}) · Hedef (${formatNum(geo.target.x, 1)}, ${formatNum(geo.target.y, 1)})`;
+      ctx.font = '500 11px Inter, sans-serif';
+      const boxW = Math.min(W - 20, ctx.measureText(eqStr).width + 16);
+      ctx.beginPath();
+      ctx.roundRect(10, 10, boxW, 24, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#222222';
+      ctx.fillText(eqStr, 18, 26);
+
+      ctx.restore();
+
+      // ---- BOTTOM REGION: DISCRIMINANT (Δ) & (d - r2) BAROMETER ----
+      const barY = radarH;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, barY, W, barHeight);
+      ctx.strokeStyle = '#ededed';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(0, barY);
+      ctx.lineTo(W, barY);
+      ctx.stroke();
+
+      const padX = 14;
+      const trackW = W - padX * 2;
+      const trackY = barY + 34;
+      const trackH = 18;
+      const midX = padX + trackW * 0.5;
+
+      // Barometer Title & Live Readout
+      ctx.font = '600 11px "Inter Tight", Inter, sans-serif';
+      ctx.fillStyle = '#222222';
+      ctx.fillText('Δ (Diskriminant) ve d − r₂ Barometresi', padX, barY + 19);
+
+      ctx.textAlign = 'right';
+      ctx.font = '600 11px Inter, sans-serif';
+      if (geo.previewVisible) {
+        const diffSign = geo.diff >= 0 ? '+' : '';
+        ctx.fillStyle = geo.outcome === 'lock' ? '#0275fd' : '#555555';
+        ctx.fillText(`d−r₂ = ${diffSign}${formatNum(geo.diff, 2)}  |  Δ = ${formatNum(geo.delta, 1)}`, W - padX, barY + 19);
+      } else {
+        ctx.fillStyle = '#8e8e8e';
+        ctx.fillText('Test Et bekleniyor', W - padX, barY + 19);
+      }
+      ctx.textAlign = 'left';
+
+      // Track Background: Left (Δ > 0, d < r2) and Right (Δ < 0, d > r2)
+      ctx.fillStyle = '#fef3c7'; // Secant zone (amber tint)
+      ctx.beginPath();
+      ctx.roundRect(padX, trackY, trackW * 0.5, trackH, [4, 0, 0, 4]);
+      ctx.fill();
+
+      // Core danger sub-zone inside left half
+      const maxDev = Math.max(4, geo.target.r + 1.5);
+      const coreEndRatio = Math.min(1, Math.max(0, (geo.target.r - geo.target.rCore) / maxDev));
+      const coreStartPx = midX - trackW * 0.5;
+      const coreEndPx = midX - coreEndRatio * (trackW * 0.5);
+      if (coreEndPx > coreStartPx) {
+        ctx.fillStyle = '#fee2e2';
+        ctx.beginPath();
+        ctx.roundRect(coreStartPx, trackY, coreEndPx - coreStartPx, trackH, [4, 0, 0, 4]);
+        ctx.fill();
+      }
+
+      ctx.fillStyle = '#f1f5f9'; // Miss zone (cool slate)
+      ctx.beginPath();
+      ctx.roundRect(midX, trackY, trackW * 0.5, trackH, [0, 4, 4, 0]);
+      ctx.fill();
+
+      // Track border
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(padX, trackY, trackW, trackH, 4);
+      ctx.stroke();
+
+      // Center Zero Notch (Δ = 0, d = r2)
+      ctx.strokeStyle = '#0275fd';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(midX, trackY - 3);
+      ctx.lineTo(midX, trackY + trackH + 3);
+      ctx.stroke();
+
+      // Indicator Needle
+      if (geo.previewVisible) {
+        const normPos = Math.max(-1, Math.min(1, geo.diff / maxDev));
+        const needleX = midX + normPos * (trackW * 0.5 - 6);
+        const needleCol = geo.outcome === 'lock' ? '#0275fd' : geo.outcome === 'crash' ? '#dc2626' : geo.outcome === 'deflect' ? '#d97706' : '#222222';
+        ctx.fillStyle = needleCol;
+        ctx.beginPath();
+        ctx.roundRect(needleX - 3, trackY - 4, 6, trackH + 8, 2);
+        ctx.fill();
+      }
+
+      // Scale captions beneath barometer
+      const capY = trackY + trackH + 15;
+      ctx.font = '500 10.5px Inter, sans-serif';
+      ctx.fillStyle = '#92400e';
+      ctx.fillText('Δ > 0 · d < r₂ (Kesen)', padX, capY);
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#0275fd';
+      ctx.font = '600 10.5px Inter, sans-serif';
+      ctx.fillText('Δ = 0 (Teğet)', midX, capY);
+
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#555555';
+      ctx.font = '500 10.5px Inter, sans-serif';
+      ctx.fillText('Δ < 0 · d > r₂ (Kayıp)', W - padX, capY);
+      ctx.textAlign = 'left';
+
+      ctx.restore();
+    }
+
+    // =========================================================================
+    // 5. FLIGHT SIMULATION & UI SYNCHRONIZATION
+    // =========================================================================
+    const statusBadge = document.getElementById('statusBadge');
+    const phaseChip = document.getElementById('phaseChip');
+    const coordChip = document.getElementById('coordChip');
+    const radarMetric = document.getElementById('radarMetric');
+    const launchBtn = document.getElementById('launchBtn');
+    const resetBtn = document.getElementById('resetBtn');
+
+    // Mode 1 DOM
+    const thetaSlider = document.getElementById('thetaSlider');
+    const r2Slider = document.getElementById('r2Slider');
+    const thetaVal = document.getElementById('thetaVal');
+    const r2Val = document.getElementById('r2Val');
+    const m1Dist = document.getElementById('m1Dist');
+    const m1Rad = document.getElementById('m1Rad');
+    const m1Diff = document.getElementById('m1Diff');
+    const m1Delta = document.getElementById('m1Delta');
+
+    // Mode 2 DOM
+    const m2SlopeInput = document.getElementById('m2SlopeInput');
+    const m2RadiusInput = document.getElementById('m2RadiusInput');
+    const m2Feedback = document.getElementById('m2Feedback');
+
+    // Mode 3 DOM
+    const m3AInput = document.getElementById('m3AInput');
+    const m3BInput = document.getElementById('m3BInput');
+    const m3RInput = document.getElementById('m3RInput');
+    const m3EqInput = document.getElementById('m3EqInput');
+    const m3CoefA = document.getElementById('m3CoefA');
+    const m3CoefB = document.getElementById('m3CoefB');
+    const m3CoefC = document.getElementById('m3CoefC');
+    const m3EqWrap = document.getElementById('m3EqWrap');
+    const m3CoeffWrap = document.getElementById('m3CoeffWrap');
+    const m3StartLabel = document.getElementById('m3StartLabel');
+    const m3StartInput = document.getElementById('m3StartInput');
+    const m3DirBtn = document.getElementById('m3DirBtn');
+    const m3Error = document.getElementById('m3Error');
+
+    let activeGeo = getScenarioGeometry();
+
+    function syncUI(geo) {
+      activeGeo = geo;
+      updateSceneGeometry(geo);
+
+      // Header badge
+      if (appState.mode === 2 && !geo.previewVisible) {
+        statusBadge.textContent = 'Hazır · Önizleme Yok';
+        statusBadge.className = 'status-badge';
+      } else {
+        statusBadge.textContent = geo.statusLabel;
+        statusBadge.className = `status-badge ${geo.badgeTone === 'lock' ? 'is-lock' : geo.badgeTone === 'alert' ? 'is-alert' : ''}`;
+      }
+
+      radarMetric.textContent = geo.slopeProdText;
+      coordChip.textContent = `P₀(${formatNum(geo.p0.x, 2)}, ${formatNum(geo.p0.y, 2)})`;
+      const legendSource = document.getElementById('legendSource');
+      if (legendSource) legendSource.style.display = geo.hasSource ? 'inline-flex' : 'none';
+
+      const phaseNames = {
+        idle: 'Faz: Yörünge Bekleme',
+        flying: 'Faz: Teğet Uçuşu',
+        locked: 'Faz: Yörünge Kilidi',
+        crashed: 'Faz: Çekirdek Çarpışması',
+        deflected: 'Faz: Kesen Sapması',
+        missed: 'Faz: Derin Uzay Kaybı'
+      };
+      phaseChip.textContent = phaseNames[appState.simState] || 'Faz: Hazır';
+
+      // Mode 1 readouts
+      if (appState.mode === 1) {
+        thetaVal.textContent = `${formatNum(appState.m1ThetaDeg, 1)}° · P₀(${formatNum(geo.p0.x, 2)}, ${formatNum(geo.p0.y, 2)})`;
+        thetaVal.className = `control-value ${geo.outcome === 'lock' ? 'is-blue' : ''}`;
+        r2Val.textContent = formatNum(appState.m1R2, 2);
+        r2Val.className = `control-value ${geo.outcome === 'lock' ? 'is-blue' : ''}`;
+        m1Dist.textContent = formatNum(geo.d, 2);
+        m1Rad.textContent = formatNum(geo.target.r, 2);
+        m1Diff.textContent = formatSigned(geo.diff, 2);
+        m1Diff.className = `tele-v ${geo.outcome === 'lock' ? 'is-blue' : ''}`;
+        m1Delta.textContent = formatNum(geo.delta, 1);
+        m1Delta.className = `tele-v ${geo.outcome === 'lock' ? 'is-blue' : ''}`;
+      }
+
+      // Mode 2 feedback box
+      if (appState.mode === 2) {
+        m2Feedback.textContent = appState.m2FeedbackText;
+        m2Feedback.className = `feedback-box ${appState.m2FeedbackKind === 'lock' ? 'is-lock' : appState.m2FeedbackKind === 'error' ? 'is-error' : ''}`;
+      }
+
+      launchBtn.textContent = appState.mode === 2 ? 'Test Et' : 'Fırlat';
+    }
+
+    function stopFlightToIdle() {
+      appState.simState = 'idle';
+      appState.flightTime = 0;
+      appState.flightPlan = null;
+      appState.trailPoints = [];
+      trailGeo.setDrawRange(0, 0);
+      clearEffects();
+    }
+
+    function launchProbe() {
+      if (appState.mode === 2) {
+        // Parse Mode 2 inputs fresh on Test Et
+        let mt, r2;
+        try {
+          mt = SafeMathParser.evalScalar(m2SlopeInput.value);
+          m2SlopeInput.classList.remove('invalid');
+        } catch (err) {
+          m2SlopeInput.classList.add('invalid');
+          appState.m2FeedbackText = `Teğet eğimi okunamadı: ${err.message}`;
+          appState.m2FeedbackKind = 'error';
+          syncUI(getScenarioGeometry());
+          return;
+        }
+        try {
+          r2 = SafeMathParser.evalScalar(m2RadiusInput.value);
+          if (r2 <= 0.1) throw new Error('Yarıçap 0.1’den büyük olmalı');
+          m2RadiusInput.classList.remove('invalid');
+        } catch (err) {
+          m2RadiusInput.classList.add('invalid');
+          appState.m2FeedbackText = `Yarıçap okunamadı: ${err.message}`;
+          appState.m2FeedbackKind = 'error';
+          syncUI(getScenarioGeometry());
+          return;
+        }
+        appState.m2SlopeVal = mt;
+        appState.m2RadiusVal = r2;
+        appState.m2PreviewHidden = false;
+      }
+
+      if (appState.mode === 3 && appState.m3Error) {
+        return;
+      }
+
+      stopFlightToIdle();
+      const geo = getScenarioGeometry();
+      const { p0, u, target, sClosest, d, s1, s2, sCore, outcome } = geo;
+
+      let plan = {
+        geo,
+        outcome,
+        hitTime: 0,
+        hitTriggered: false,
+        sEntry: 0,
+        omega: 0,
+        alpha0: 0,
+        deflectDir: { x: u.x, y: u.y }
+      };
+
+      if (outcome === 'crash') {
+        const dist = Math.max(0.05, sCore ?? 0);
+        plan.hitTime = dist / PROBE_SPEED;
+      } else if (outcome === 'lock') {
+        const dist = Math.max(0.1, sClosest);
+        plan.hitTime = dist / PROBE_SPEED;
+        plan.alpha0 = Math.atan2(geo.closestPt.y - target.y, geo.closestPt.x - target.x);
+        const cross = (geo.closestPt.x - target.x) * u.y - (geo.closestPt.y - target.y) * u.x;
+        const spinSign = cross >= 0 ? 1 : -1;
+        plan.omega = (spinSign * PROBE_SPEED) / target.r;
+      } else if (outcome === 'deflect') {
+        const sEnter = s1 !== null && s1 > 0 ? s1 : 0.2;
+        plan.sEntry = sEnter;
+        plan.hitTime = sEnter / PROBE_SPEED;
+        // Compute outward scatter direction away from target center
+        const enterX = p0.x + u.x * sEnter;
+        const enterY = p0.y + u.y * sEnter;
+        const rx = enterX - target.x;
+        const ry = enterY - target.y;
+        const rLen = Math.hypot(rx, ry) || 1;
+        // Blend tangent velocity with radial repulsion
+        const dx = u.x * 0.72 + (rx / rLen) * 0.85;
+        const dy = u.y * 0.72 + (ry / rLen) * 0.85;
+        const dNorm = Math.hypot(dx, dy) || 1;
+        plan.deflectDir = { x: dx / dNorm, y: dy / dNorm };
+      } else {
+        const maxFlightDist = Math.max(24, sClosest + 14);
+        plan.hitTime = maxFlightDist / PROBE_SPEED;
+      }
+
+      if (appState.mode === 2) {
+        if (outcome === 'lock') {
+          appState.m2FeedbackText = 'Doğrulandı: (-4, 3) teğeti 4x − 3y + 25 = 0 (mᵣ·mₜ = −1) ve dik uzaklık r₂ = |4(8)−3(6)+25|/5 = 39/5 = 7.80. Kilit Açıldı.';
+          appState.m2FeedbackKind = 'lock';
+        } else if (!geo.departureValid) {
+          appState.m2FeedbackText = `Çıkış teğeti hatalı: (-4, 3) noktasında mᵣ = −3/4 için mᵣ·mₜ = −1 koşulu mₜ = 4/3 (4x − 3y + 25 = 0) verir. Girilen mₜ = ${formatNum(appState.m2SlopeVal, 2)}.`;
+          appState.m2FeedbackKind = 'error';
+        } else {
+          appState.m2FeedbackText = `Eğim doğru (mₜ = 4/3), ancak d = ${formatNum(d, 2)} ≠ r₂ = ${formatNum(target.r, 2)}. Formül: r₂ = |4(8)−3(6)+25| / √(4²+(−3)²) = 39/5 = 7.80.`;
+          appState.m2FeedbackKind = 'error';
+        }
+      }
+
+      appState.simState = 'flying';
+      appState.flightTime = 0;
+      appState.flightPlan = plan;
+      appState.trailPoints = [{ x: p0.x, y: p0.y }];
+      flameCone.visible = true;
+      syncUI(geo);
+    }
+
+    function stepSimulation(dt) {
+      if (appState.simState !== 'flying' && appState.simState !== 'locked' && appState.simState !== 'deflected') {
+        // Gentle roll spin while waiting on orbit
+        appState.probeRoll += dt * 1.4;
+        probeGroup.position.copy(to3D(appState.probePos.x, appState.probePos.y, 0.08));
+        probeGroup.rotation.y = Math.atan2(appState.probeDir.y, appState.probeDir.x);
+        probeSpinGroup.rotation.x = appState.probeRoll;
+        return;
+      }
+
+      const plan = appState.flightPlan;
+      if (!plan) return;
+      appState.flightTime += dt;
+      appState.probeRoll += dt * 4.2;
+
+      const { p0, u, target, d } = plan.geo;
+      const t = appState.flightTime;
+
+      if (appState.simState === 'flying') {
+        if (t < plan.hitTime) {
+          const s = PROBE_SPEED * t;
+          appState.probePos = { x: p0.x + u.x * s, y: p0.y + u.y * s };
+          appState.probeDir = { x: u.x, y: u.y };
+        } else {
+          // Reached transition event
+          if (plan.outcome === 'crash') {
+            const s = PROBE_SPEED * plan.hitTime;
+            appState.probePos = { x: p0.x + u.x * s, y: p0.y + u.y * s };
+            appState.simState = 'crashed';
+            probeGroup.visible = false;
+            flameCone.visible = false;
+            triggerEffect('crash', appState.probePos.x, appState.probePos.y);
+            syncUI(plan.geo);
+            return;
+          } else if (plan.outcome === 'lock') {
+            appState.simState = 'locked';
+            triggerEffect('lock', plan.geo.closestPt.x, plan.geo.closestPt.y);
+            syncUI(plan.geo);
+          } else if (plan.outcome === 'deflect') {
+            appState.simState = 'deflected';
+            const s = plan.sEntry;
+            triggerEffect('deflect', p0.x + u.x * s, p0.y + u.y * s);
+            syncUI(plan.geo);
+          } else {
+            appState.simState = 'missed';
+            flameCone.visible = false;
+            syncUI(plan.geo);
+            return;
+          }
+        }
+      }
+
+      if (appState.simState === 'locked') {
+        const tau = t - plan.hitTime;
+        const blend = Math.min(1, tau / 0.25);
+        const smooth = blend * blend * (3 - 2 * blend);
+        const curR = d + (target.r - d) * smooth;
+        const alpha = plan.alpha0 + plan.omega * tau;
+        appState.probePos = {
+          x: target.x + curR * Math.cos(alpha),
+          y: target.y + curR * Math.sin(alpha)
+        };
+        const dirSign = plan.omega >= 0 ? 1 : -1;
+        appState.probeDir = {
+          x: -dirSign * Math.sin(alpha),
+          y: dirSign * Math.cos(alpha)
+        };
+      }
+
+      if (appState.simState === 'deflected') {
+        const tau = t - plan.hitTime;
+        const entryX = p0.x + u.x * plan.sEntry;
+        const entryY = p0.y + u.y * plan.sEntry;
+        const blend = Math.min(1, tau / 0.38);
+        const dx = u.x * (1 - blend) + plan.deflectDir.x * blend;
+        const dy = u.y * (1 - blend) + plan.deflectDir.y * blend;
+        const dNorm = Math.hypot(dx, dy) || 1;
+        appState.probeDir = { x: dx / dNorm, y: dy / dNorm };
+        appState.probePos = {
+          x: entryX + (u.x * 0.35 + plan.deflectDir.x * 0.65) * PROBE_SPEED * tau,
+          y: entryY + (u.y * 0.35 + plan.deflectDir.y * 0.65) * PROBE_SPEED * tau
+        };
+        if (tau > 2.6) {
+          appState.simState = 'missed';
+          flameCone.visible = false;
+          syncUI(plan.geo);
+          return;
+        }
+      }
+
+      // Update probe transform & flame pulse
+      probeGroup.visible = true;
+      probeGroup.position.copy(to3D(appState.probePos.x, appState.probePos.y, 0.08));
+      probeGroup.rotation.y = Math.atan2(appState.probeDir.y, appState.probeDir.x);
+      probeSpinGroup.rotation.x = appState.probeRoll;
+      if (flameCone.visible) {
+        const flicker = 0.85 + Math.sin(t * 48) * 0.2;
+        flameCone.scale.set(1, flicker, 1);
+      }
+
+      // Append trail point
+      const pts = appState.trailPoints;
+      const last = pts[pts.length - 1];
+      if (!last || Math.hypot(appState.probePos.x - last.x, appState.probePos.y - last.y) > 0.14) {
+        if (pts.length >= MAX_TRAIL) pts.shift();
+        pts.push({ x: appState.probePos.x, y: appState.probePos.y });
+        for (let i = 0; i < pts.length; i++) {
+          trailArray[i * 3] = pts[i].x;
+          trailArray[i * 3 + 1] = 0.07;
+          trailArray[i * 3 + 2] = -pts[i].y;
+        }
+        trailGeo.attributes.position.needsUpdate = true;
+        trailGeo.setDrawRange(0, pts.length);
+      }
+      trailMat.color.setHex(appState.simState === 'locked' ? 0x10b981 : appState.simState === 'deflected' ? 0xf59e0b : 0x38bdf8);
+    }
+
+    // =========================================================================
+    // 6. EVENT LISTENERS (Tabs, Sliders, Inputs, Presets, Camera)
+    // =========================================================================
+    function switchMode(newMode) {
+      appState.mode = newMode;
+      stopFlightToIdle();
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        const active = Number(btn.dataset.mode) === newMode;
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-selected', active ? 'true' : 'false');
+      });
+      document.querySelectorAll('.mode-panel').forEach((p, idx) => {
+        p.classList.toggle('active', idx + 1 === newMode);
+      });
+
+      if (newMode === 2) {
+        appState.m2PreviewHidden = true;
+        appState.m2FeedbackText = 'Önizleme kapalı. (-4, 3) noktasındaki teğet eğimini ve (8, 6) merkezine dik uzaklığı hesaplayıp Test Et.';
+        appState.m2FeedbackKind = 'neutral';
+      }
+
+      const geo = getScenarioGeometry();
+      syncUI(geo);
+      setCameraPreset(appState.lastCamPreset === 'focus' ? 'angle' : appState.lastCamPreset, geo);
+    }
+
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => switchMode(Number(btn.dataset.mode)));
+    });
+
+    document.querySelectorAll('.cam-btn').forEach((btn) => {
+      btn.addEventListener('click', () => setCameraPreset(btn.dataset.cam, activeGeo));
+    });
+
+    // Mode 1 Sliders with magnetic snap-to-tangent
+    thetaSlider.addEventListener('input', () => {
+      stopFlightToIdle();
+      const raw = parseFloat(thetaSlider.value);
+      const snapped = snapMode1Theta(raw, appState.m1R2);
+      appState.m1ThetaDeg = snapped;
+      syncUI(getScenarioGeometry());
+    });
+
+    r2Slider.addEventListener('input', () => {
+      stopFlightToIdle();
+      let r2 = parseFloat(r2Slider.value);
+      const check = computeMode1Dist(appState.m1ThetaDeg, r2);
+      if (check.sClosest > 0 && Math.abs(check.d - r2) <= SNAP_TOL) {
+        r2 = Number(check.d.toFixed(2));
+      }
+      appState.m1R2 = r2;
+      syncUI(getScenarioGeometry());
+    });
+
+    // Mode 2 Inputs (hide preview again on edit so no spoiler)
+    function onMode2Edit() {
+      stopFlightToIdle();
+      appState.m2PreviewHidden = true;
+      appState.m2FeedbackText = 'Önizleme kapalı. Değerleri girdikten sonra Test Et butonuna bas.';
+      appState.m2FeedbackKind = 'neutral';
+      try {
+        const r = SafeMathParser.evalScalar(m2RadiusInput.value);
+        if (r > 0.1) {
+          appState.m2RadiusVal = r;
+          m2RadiusInput.classList.remove('invalid');
+        }
+      } catch {
+        // Defer error message until Test Et if typing mid-expression
+      }
+      syncUI(getScenarioGeometry());
+    }
+    m2SlopeInput.addEventListener('input', onMode2Edit);
+    m2RadiusInput.addEventListener('input', onMode2Edit);
+
+    // Mode 3 Validation & Sync
+    function validateAndUpdateMode3() {
+      stopFlightToIdle();
+      appState.m3Error = '';
+      m3Error.textContent = '';
+
+      const fields = [
+        [m3AInput, (v) => { appState.m3A = v; }],
+        [m3BInput, (v) => { appState.m3B = v; }],
+        [m3RInput, (v) => {
+          if (v <= 0.1) throw new Error('r₂ > 0.1 olmalı');
+          appState.m3R = v;
+        }],
+        [m3StartInput, (v) => { appState.m3StartParam = v; }]
+      ];
+
+      for (const [el, apply] of fields) {
+        try {
+          const val = SafeMathParser.evalScalar(el.value);
+          apply(val);
+          el.classList.remove('invalid');
+        } catch (err) {
+          el.classList.add('invalid');
+          appState.m3Error = err.message;
+        }
+      }
+
+      if (appState.m3InputMode === 'eq') {
+        appState.m3EqText = m3EqInput.value;
+        try {
+          const { A, B, C } = SafeMathParser.parseLinearEquation(m3EqInput.value);
+          m3EqInput.classList.remove('invalid');
+          appState.m3CoefAText = formatNum(A, 3).replace(/\.?0+$/, '');
+          appState.m3CoefBText = formatNum(B, 3).replace(/\.?0+$/, '');
+          appState.m3CoefCText = formatNum(C, 3).replace(/\.?0+$/, '');
+          m3CoefA.value = appState.m3CoefAText;
+          m3CoefB.value = appState.m3CoefBText;
+          m3CoefC.value = appState.m3CoefCText;
+          m3StartLabel.textContent = Math.abs(B) < 1e-6 ? 'Başlangıç y₀' : 'Başlangıç x₀';
+        } catch (err) {
+          m3EqInput.classList.add('invalid');
+          appState.m3Error = err.message;
+        }
+      } else {
+        appState.m3CoefAText = m3CoefA.value;
+        appState.m3CoefBText = m3CoefB.value;
+        appState.m3CoefCText = m3CoefC.value;
+        try {
+          const A = SafeMathParser.evalScalar(m3CoefA.value);
+          const B = SafeMathParser.evalScalar(m3CoefB.value);
+          const C = SafeMathParser.evalScalar(m3CoefC.value);
+          if (A * A + B * B < 1e-12) throw new Error('A ve B aynı anda sıfır olamaz');
+          m3CoefA.classList.remove('invalid');
+          m3CoefB.classList.remove('invalid');
+          m3CoefC.classList.remove('invalid');
+          const eq = formatLineEquation(A, B, C).replace(/−/g, '-');
+          appState.m3EqText = eq;
+          m3EqInput.value = eq;
+          m3StartLabel.textContent = Math.abs(B) < 1e-6 ? 'Başlangıç y₀' : 'Başlangıç x₀';
+        } catch (err) {
+          m3CoefA.classList.add('invalid');
+          appState.m3Error = err.message;
+        }
+      }
+
+      m3Error.textContent = appState.m3Error;
+      syncUI(getScenarioGeometry());
+    }
+
+    [m3AInput, m3BInput, m3RInput, m3EqInput, m3CoefA, m3CoefB, m3CoefC, m3StartInput].forEach((el) => {
+      el.addEventListener('input', validateAndUpdateMode3);
+    });
+
+    m3DirBtn.addEventListener('click', () => {
+      appState.m3DirSign = appState.m3DirSign === 1 ? -1 : 1;
+      m3DirBtn.textContent = appState.m3DirSign === 1 ? 'Yön: + (İleri)' : 'Yön: − (Ters)';
+      stopFlightToIdle();
+      syncUI(getScenarioGeometry());
+    });
+
+    document.querySelectorAll('[data-eq-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        appState.m3InputMode = btn.dataset.eqMode;
+        document.querySelectorAll('[data-eq-mode]').forEach((b) => b.classList.toggle('active', b === btn));
+        m3EqWrap.style.display = appState.m3InputMode === 'eq' ? 'flex' : 'none';
+        m3CoeffWrap.style.display = appState.m3InputMode === 'coeff' ? 'grid' : 'none';
+        validateAndUpdateMode3();
+      });
+    });
+
+    const M3_PRESETS = {
+      tangent: { a: '6', b: '4', r: '2.8', eq: '3x - 4y + 12 = 0', start: '-4', dir: 1 },
+      vertical: { a: '5', b: '3', r: '3', eq: 'x = 2', start: '-3', dir: 1 },
+      secant: { a: '4', b: '3', r: '2.5', eq: 'y = 0.5x + 1', start: '-4', dir: 1 }
+    };
+
+    document.querySelectorAll('[data-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const p = M3_PRESETS[btn.dataset.preset];
+        if (!p) return;
+        m3AInput.value = p.a;
+        m3BInput.value = p.b;
+        m3RInput.value = p.r;
+        m3EqInput.value = p.eq;
+        m3StartInput.value = p.start;
+        appState.m3DirSign = p.dir;
+        m3DirBtn.textContent = p.dir === 1 ? 'Yön: + (İleri)' : 'Yön: − (Ters)';
+        validateAndUpdateMode3();
+        setCameraPreset(appState.lastCamPreset, activeGeo);
+      });
+    });
+
+    // Launch & Reset Buttons
+    launchBtn.addEventListener('click', launchProbe);
+
+    resetBtn.addEventListener('click', () => {
+      const wasActiveFlight = appState.simState !== 'idle';
+      stopFlightToIdle();
+
+      if (appState.mode === 1) {
+        if (!wasActiveFlight) {
+          appState.m1ThetaDeg = 260;
+          appState.m1R2 = 3.5;
+          thetaSlider.value = '260';
+          r2Slider.value = '3.5';
+        }
+      } else if (appState.mode === 2) {
+        appState.m2PreviewHidden = true;
+        if (!wasActiveFlight) {
+          m2SlopeInput.value = '1';
+          m2RadiusInput.value = '5';
+          appState.m2SlopeVal = 1;
+          appState.m2RadiusVal = 5;
+          m2SlopeInput.classList.remove('invalid');
+          m2RadiusInput.classList.remove('invalid');
+        }
+        appState.m2FeedbackText = 'Önizleme kapalı. (-4, 3) noktasındaki teğet eğimini ve (8, 6) merkezine dik uzaklığı hesaplayıp Test Et.';
+        appState.m2FeedbackKind = 'neutral';
+      } else if (appState.mode === 3 && !wasActiveFlight) {
+        m3AInput.value = '6';
+        m3BInput.value = '4';
+        m3RInput.value = '3.5';
+        m3EqInput.value = '3x - 4y + 12 = 0';
+        m3StartInput.value = '-4';
+        appState.m3DirSign = 1;
+        m3DirBtn.textContent = 'Yön: + (İleri)';
+        validateAndUpdateMode3();
+        return;
+      }
+
+      syncUI(getScenarioGeometry());
+    });
+
+    // =========================================================================
+    // 7. RENDER LOOP
+    // =========================================================================
+    let prevTime = performance.now();
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, Math.max(0.001, (now - prevTime) / 1000));
+      prevTime = now;
+
+      if (camAnim) {
+        camAnim.t += dt;
+        const k = Math.min(1, camAnim.t / camAnim.dur);
+        const ease = 1 - Math.pow(1 - k, 3);
+        camera.position.lerpVectors(camAnim.fromPos, camAnim.toPos, ease);
+        controls.target.lerpVectors(camAnim.fromTarget, camAnim.toTarget, ease);
+        if (k >= 1) camAnim = null;
+      }
+
+      controls.update();
+      stepSimulation(dt);
+
+      if (effectActive) {
+        effectClock += dt;
+        const s = 1 + effectClock * 7.5;
+        pulseRing.scale.set(s, s, 1);
+        pulseRingMat.opacity = Math.max(0, 0.95 - effectClock * 1.4);
+
+        if (effectKind === 'crash') {
+          for (let i = 0; i < PARTICLE_COUNT; i++) {
+            particlePos[i * 3] += particleVel[i].x * dt;
+            particlePos[i * 3 + 1] = Math.max(0, particlePos[i * 3 + 1] + particleVel[i].y * dt);
+            particlePos[i * 3 + 2] += particleVel[i].z * dt;
+            particleVel[i].multiplyScalar(0.96);
+          }
+          particleGeo.attributes.position.needsUpdate = true;
+          particleMat.opacity = Math.max(0, 1 - effectClock * 0.9);
+        }
+
+        if (effectClock > 1.2) {
+          clearEffects();
+        }
+      }
+
+      renderer.render(scene, camera);
+      drawRadarAndBarometer(activeGeo);
+    }
+
+    // Boot
+    syncUI(getScenarioGeometry());
+    setCameraPreset('angle', activeGeo);
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>

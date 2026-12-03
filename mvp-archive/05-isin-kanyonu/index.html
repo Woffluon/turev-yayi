@@ -1,0 +1,2859 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>05 · Işın Kanyonu — AYT Türev ve Optik Laboratuvarı</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+  <style>
+    :root {
+      --color-canvas: #f2f2f2;
+      --color-main: #eeeeee;
+      --color-white: #ffffff;
+      --color-ink: #222222;
+      --color-muted: #555555;
+      --color-border: #e6e6e6;
+      --color-rule: #ededed;
+      --color-blue: #0275fd;
+      --color-dark-stage: #141414;
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-tight: "Inter Tight", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: var(--color-canvas);
+      color: var(--color-ink);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      overflow: hidden;
+    }
+
+    .num {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      width: 100%;
+      background: var(--color-canvas);
+    }
+
+    /* Top Bar — 52px */
+    .topbar {
+      height: 52px;
+      min-height: 52px;
+      background: var(--color-white);
+      border-bottom: 1px solid var(--color-border);
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      z-index: 10;
+    }
+
+    .brand {
+      font-family: var(--font-sans);
+      font-weight: 600;
+      font-size: 16px;
+      letter-spacing: -0.04em;
+      color: var(--color-ink);
+      white-space: nowrap;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .brand-num {
+      color: var(--color-muted);
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stage-tabs {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--color-canvas);
+      padding: 4px;
+      border-radius: 6px;
+      border: 1px solid var(--color-border);
+    }
+
+    .stage-tab {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--color-muted);
+      font-family: var(--font-tight);
+      font-size: 14px;
+      font-weight: 500;
+      padding: 5px 12px;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .stage-tab:hover {
+      color: var(--color-ink);
+    }
+
+    .stage-tab.is-active {
+      background: var(--color-white);
+      color: var(--color-ink);
+      border-color: var(--color-border);
+      font-weight: 700;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    }
+
+    .stage-tab .tab-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: transparent;
+    }
+
+    .stage-tab.is-active .tab-dot {
+      background: var(--color-blue);
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 11px;
+      border-radius: 4px;
+      font-family: var(--font-tight);
+      font-size: 13px;
+      font-weight: 600;
+      border: 1px solid var(--color-border);
+      background: var(--color-canvas);
+      color: var(--color-muted);
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .status-badge .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #8e8e8e;
+    }
+
+    .status-badge[data-state="hit"] {
+      background: var(--color-white);
+      border-color: var(--color-blue);
+      color: var(--color-blue);
+    }
+
+    .status-badge[data-state="hit"] .status-dot {
+      background: var(--color-blue);
+    }
+
+    .status-badge[data-state="miss"] {
+      background: var(--color-white);
+      border-color: var(--color-ink);
+      color: var(--color-ink);
+    }
+
+    .status-badge[data-state="miss"] .status-dot {
+      background: var(--color-ink);
+    }
+
+    /* Main Grid */
+    .workspace {
+      flex: 1;
+      min-height: 0;
+      padding: 12px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.58fr) minmax(370px, 440px);
+      gap: 12px;
+    }
+
+    .panel-card {
+      background: var(--color-white);
+      border: 1px solid var(--color-border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    /* Left 3D Stage */
+    .stage-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      background: var(--color-dark-stage);
+      border-color: #242424;
+      min-height: 0;
+    }
+
+    #viewport3d {
+      width: 100%;
+      height: 100%;
+      display: block;
+      outline: none;
+    }
+
+    .stage-hud-top {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      gap: 8px;
+    }
+
+    .stage-chip {
+      background: rgba(20, 20, 20, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #f2f2f2;
+      font-family: var(--font-tight);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 5px 10px;
+      border-radius: 4px;
+      backdrop-filter: blur(8px);
+      font-variant-numeric: tabular-nums;
+      pointer-events: auto;
+    }
+
+    .stage-hud-actions {
+      display: flex;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    .hud-btn {
+      appearance: none;
+      background: rgba(255, 255, 255, 0.92);
+      color: var(--color-ink);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      font-family: var(--font-tight);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: opacity 0.2s ease;
+    }
+
+    .hud-btn:hover {
+      opacity: 0.86;
+    }
+
+    .stage-hud-bottom {
+      position: absolute;
+      left: 12px;
+      bottom: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: rgba(20, 20, 20, 0.75);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      padding: 3px 8px;
+      border-radius: 4px;
+      color: #e2e2e2;
+      font-size: 11px;
+      font-weight: 500;
+    }
+
+    .legend-swatch {
+      width: 8px;
+      height: 8px;
+      border-radius: 2px;
+      display: inline-block;
+    }
+
+    /* Right Side Column */
+    .side-column {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-height: 0;
+    }
+
+    /* Right Top: 2D Microscope & Extremum */
+    .microscope-card {
+      flex: 1.18;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .card-header {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--color-rule);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .card-title {
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: var(--color-ink);
+    }
+
+    .mini-switch {
+      display: inline-flex;
+      background: var(--color-canvas);
+      border: 1px solid var(--color-border);
+      border-radius: 4px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .mini-switch button {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--color-muted);
+      font-family: var(--font-tight);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 7px;
+      border-radius: 3px;
+      cursor: pointer;
+    }
+
+    .mini-switch button.is-active {
+      background: var(--color-white);
+      color: var(--color-blue);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+    }
+
+    .telemetry-strip {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      border-bottom: 1px solid var(--color-rule);
+      background: #fafafa;
+      flex-shrink: 0;
+    }
+
+    .tele-cell {
+      padding: 6px 8px;
+      border-right: 1px solid var(--color-rule);
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .tele-cell:last-child {
+      border-right: none;
+    }
+
+    .tele-label {
+      font-size: 10px;
+      font-weight: 500;
+      color: var(--color-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .tele-value {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--color-ink);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .canvas-wrap {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+    }
+
+    #microscopeCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .bounce-strip {
+      position: absolute;
+      top: 6px;
+      right: 8px;
+      display: none;
+      gap: 4px;
+      z-index: 2;
+    }
+
+    .bounce-strip.is-visible {
+      display: flex;
+    }
+
+    .bounce-btn {
+      appearance: none;
+      border: 1px solid var(--color-border);
+      background: rgba(255, 255, 255, 0.94);
+      color: var(--color-muted);
+      font-family: var(--font-tight);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    .bounce-btn.is-active {
+      border-color: var(--color-blue);
+      color: var(--color-blue);
+    }
+
+    /* Right Bottom: Controls */
+    .controls-card {
+      flex: 0.92;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .controls-body {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .stage-panel {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .stage-panel.is-active {
+      display: flex;
+    }
+
+    .formula-bar {
+      background: var(--color-canvas);
+      border: 1px solid var(--color-border);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 12px;
+      line-height: 1.45;
+      color: var(--color-ink);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .formula-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .formula-muted {
+      color: var(--color-muted);
+      font-size: 11.5px;
+    }
+
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .control-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--color-ink);
+    }
+
+    .control-val {
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--color-ink);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--color-ink);
+      cursor: pointer;
+      height: 18px;
+    }
+
+    .inline-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .check-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--color-muted);
+      cursor: pointer;
+    }
+
+    .check-label input {
+      accent-color: var(--color-blue);
+      cursor: pointer;
+    }
+
+    .chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .chip-btn {
+      appearance: none;
+      background: var(--color-white);
+      border: 1px solid var(--color-border);
+      color: var(--color-ink);
+      font-family: var(--font-tight);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 4px 8px;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: border-color 0.2s ease, color 0.2s ease;
+    }
+
+    .chip-btn:hover {
+      border-color: var(--color-ink);
+    }
+
+    .chip-btn.is-active {
+      border-color: var(--color-blue);
+      color: var(--color-blue);
+    }
+
+    .input-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .field-box {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .field-box label {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--color-muted);
+    }
+
+    .text-input {
+      width: 100%;
+      height: 34px;
+      padding: 0 10px;
+      border: 1px solid var(--color-border);
+      border-radius: 6px;
+      background: var(--color-white);
+      color: var(--color-ink);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      outline: none;
+      transition: border-color 0.2s ease;
+    }
+
+    .text-input:focus {
+      border-color: var(--color-blue);
+    }
+
+    .feedback-line {
+      font-size: 12px;
+      line-height: 1.4;
+      color: var(--color-muted);
+      background: #fafafa;
+      border: 1px solid var(--color-rule);
+      border-radius: 6px;
+      padding: 7px 9px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .feedback-line.is-ok {
+      border-color: var(--color-blue);
+      color: var(--color-blue);
+      background: #f5f9ff;
+    }
+
+    .feedback-line.is-err {
+      border-color: var(--color-ink);
+      color: var(--color-ink);
+      background: #f7f7f7;
+    }
+
+    .controls-footer {
+      padding: 10px 14px;
+      border-top: 1px solid var(--color-rule);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+      background: var(--color-white);
+    }
+
+    .btn-primary {
+      flex: 1;
+      height: 38px;
+      border: none;
+      border-radius: 6px;
+      background: var(--color-ink);
+      color: var(--color-white);
+      font-family: var(--font-tight);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity 0.2s ease;
+    }
+
+    .btn-primary:hover {
+      opacity: 0.9;
+    }
+
+    .btn-secondary {
+      height: 38px;
+      padding: 0 16px;
+      border: 1px solid var(--color-border);
+      border-radius: 6px;
+      background: var(--color-white);
+      color: var(--color-ink);
+      font-family: var(--font-tight);
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 0.2s ease;
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--color-ink);
+    }
+
+    @media (max-width: 960px) {
+      html, body {
+        overflow: auto;
+      }
+      .app-shell {
+        height: auto;
+        min-height: 100dvh;
+      }
+      .topbar {
+        height: auto;
+        padding: 8px 12px;
+        flex-wrap: wrap;
+      }
+      .workspace {
+        grid-template-columns: 1fr;
+        grid-template-rows: minmax(340px, 46dvh) auto;
+        overflow: visible;
+      }
+      .microscope-card {
+        min-height: 340px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top 52px Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-num">05</span>
+        <span>· Işın Kanyonu</span>
+      </div>
+
+      <nav class="stage-tabs" aria-label="Kademe Seçimi">
+        <button class="stage-tab is-active" data-stage="1" type="button">
+          <span class="tab-dot"></span>1 Keşif
+        </button>
+        <button class="stage-tab" data-stage="2" type="button">
+          <span class="tab-dot"></span>2 AYT Usta
+        </button>
+        <button class="stage-tab" data-stage="3" type="button">
+          <span class="tab-dot"></span>3 Denklem
+        </button>
+      </nav>
+
+      <div id="statusBadge" class="status-badge" data-state="ready">
+        <span class="status-dot"></span>
+        <span id="statusText">Hazır</span>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="workspace">
+      <!-- 3D Crystal Canyon Scene -->
+      <section class="panel-card stage-card" aria-label="3B Kristal Laboratuvarı">
+        <div id="viewport3d"></div>
+
+        <div class="stage-hud-top">
+          <div id="sceneOverlayLabel" class="stage-chip">
+            f(x) = 0.20x² + 0.0 · S(-4, 6) → T(5, 4)
+          </div>
+          <div class="stage-hud-actions">
+            <button id="btnFrontView" class="hud-btn" type="button">2B Ön Bakış</button>
+            <button id="btnResetCamera" class="hud-btn" type="button">3B Kamera</button>
+          </div>
+        </div>
+
+        <div class="stage-hud-bottom">
+          <span class="legend-item"><span class="legend-swatch" style="background:#ff3b5c"></span>Lazer Işını</span>
+          <span class="legend-item"><span class="legend-swatch" style="background:#ffd60a"></span>Teğet (mₜ)</span>
+          <span class="legend-item"><span class="legend-swatch" style="background:#4da3ff"></span>Normal (mₙ)</span>
+          <span class="legend-item"><span class="legend-swatch" style="background:#38bdf8"></span>Ayna &amp; Kristal</span>
+        </div>
+      </section>
+
+      <!-- Right Column -->
+      <aside class="side-column">
+        <!-- Right Top: 2D Microscope & Extremum -->
+        <section class="panel-card microscope-card" aria-label="Optik Mikroskop ve Ekstremum Grafiği">
+          <div class="card-header">
+            <span class="card-title">Optik Mikroskop &amp; Ekstremum</span>
+            <div class="mini-switch" role="group" aria-label="Ekstremum Eğrisi Modu">
+              <button id="modeOpticPath" class="is-active" type="button">L(x) Optik Yol</button>
+              <button id="modeMinDist" type="button">D(x) En Kısa Yol</button>
+            </div>
+          </div>
+
+          <div class="telemetry-strip">
+            <div class="tele-cell">
+              <span class="tele-label">Değme x₀</span>
+              <span id="valX0" class="tele-value">—</span>
+            </div>
+            <div class="tele-cell">
+              <span class="tele-label">mₜ = f'(x₀)</span>
+              <span id="valMt" class="tele-value">—</span>
+            </div>
+            <div class="tele-cell">
+              <span class="tele-label">mₙ = -1/mₜ</span>
+              <span id="valMn" class="tele-value">—</span>
+            </div>
+            <div class="tele-cell">
+              <span class="tele-label">mₜ·mₙ</span>
+              <span id="valProd" class="tele-value">—</span>
+            </div>
+            <div class="tele-cell">
+              <span class="tele-label">αᵢ = αᵣ / δ</span>
+              <span id="valAngle" class="tele-value">—</span>
+            </div>
+          </div>
+
+          <div class="canvas-wrap">
+            <div id="bounceStrip" class="bounce-strip"></div>
+            <canvas id="microscopeCanvas"></canvas>
+          </div>
+        </section>
+
+        <!-- Right Bottom: Controls -->
+        <section class="panel-card controls-card" aria-label="Parametre ve Denklem Kontrolleri">
+          <div class="card-header">
+            <span id="controlsTitle" class="card-title">1 · Parabolik Ayna Keşfi</span>
+            <span id="controlsHint" class="formula-muted num">mₜ · mₙ = -1</span>
+          </div>
+
+          <div class="controls-body">
+            <!-- Stage 1 Controls -->
+            <div id="panelStage1" class="stage-panel is-active">
+              <div class="formula-bar">
+                <div class="formula-row">
+                  <strong class="num" id="s1EqText">f(x) = 0.20x² + 0.0</strong>
+                  <span class="formula-muted num" id="s1DerivText">f'(x) = 0.40x</span>
+                </div>
+                <div class="formula-row">
+                  <span class="formula-muted num" id="s1FocusText">Odak F(0, 1.25) · p = 1.25</span>
+                  <span class="formula-muted num">Kaynak (-4, 6) → Hedef (5, 4)</span>
+                </div>
+              </div>
+
+              <div class="control-group">
+                <div class="control-head">
+                  <span>Parabol Katsayısı a (0.05 – 0.60)</span>
+                  <span id="lblS1A" class="control-val">0.200</span>
+                </div>
+                <input id="s1SliderA" type="range" min="0.05" max="0.60" step="0.005" value="0.20" />
+              </div>
+
+              <div class="control-group">
+                <div class="control-head">
+                  <span>Dikey Konum c (-2.0 – 2.5)</span>
+                  <span id="lblS1C" class="control-val">0.0</span>
+                </div>
+                <input id="s1SliderC" type="range" min="-2.0" max="2.5" step="0.1" value="0.0" />
+              </div>
+
+              <div class="control-group">
+                <div class="control-head">
+                  <span>Lazer Nişan Açısı θ (-90° dikey – -22°)</span>
+                  <span id="lblS1Theta" class="control-val">-65.0°</span>
+                </div>
+                <input id="s1SliderTheta" type="range" min="-90" max="-22" step="0.5" value="-65" />
+              </div>
+
+              <div class="inline-row">
+                <label class="check-label">
+                  <input id="s1ShowFocus" type="checkbox" checked />
+                  Odak Noktası F(0, c + 1/4a)
+                </label>
+                <div class="chip-row">
+                  <button id="btnVerticalFocus" class="chip-btn" type="button">Dikey (-90°)</button>
+                  <button id="btnFocusToTarget" class="chip-btn" type="button">Odak → Hedef</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Stage 2 Controls -->
+            <div id="panelStage2" class="stage-panel">
+              <div class="formula-bar">
+                <div class="formula-row">
+                  <strong class="num">f(x) = a(x - 4)² + 1</strong>
+                  <span class="formula-muted num">Kaynak (2, 6) → Hedef (6, 2)</span>
+                </div>
+                <div class="formula-muted">
+                  Lazer x = 2 boyunca dikey aşağı iner. (2, f(2)) noktasından yatay sağa yansıyıp (6, 2) kristalini vurması için mₜ = f'(2) ve a katsayısını hesapla.
+                </div>
+              </div>
+
+              <div class="input-grid">
+                <div class="field-box">
+                  <label for="s2InputMt">Teğet Eğimi mₜ = f'(2)</label>
+                  <input id="s2InputMt" class="text-input" type="number" step="0.1" placeholder="mₜ değeri" />
+                </div>
+                <div class="field-box">
+                  <label for="s2InputA">Parabol Katsayısı a</label>
+                  <input id="s2InputA" class="text-input" type="number" step="0.01" placeholder="a katsayısı" />
+                </div>
+              </div>
+
+              <div id="s2Feedback" class="feedback-line">
+                Yansıma önizlemesi gizli. Önce mₜ = f'(2) ve a değerlerini girip Test Et'e bas.
+              </div>
+            </div>
+
+            <!-- Stage 3 Controls -->
+            <div id="panelStage3" class="stage-panel">
+              <div class="field-box">
+                <label for="s3InputEq">Ayna Denklemi f(x) =</label>
+                <input id="s3InputEq" class="text-input" type="text" value="0.2*x^2 - 1" placeholder="ör. 0.2*x^2 - 1 veya sin(x)" />
+              </div>
+
+              <div class="control-group">
+                <div class="control-head">
+                  <span>Nişan Açısı θ (-115° – -22°)</span>
+                  <span id="lblS3Theta" class="control-val">-55.0°</span>
+                </div>
+                <input id="s3SliderTheta" type="range" min="-115" max="-22" step="0.5" value="-55" />
+              </div>
+
+              <div class="chip-row" aria-label="Hazır Denklemler">
+                <button class="chip-btn s3-preset" data-eq="0.2*x^2 - 1" data-theta="-55" type="button">0.2x² - 1</button>
+                <button class="chip-btn s3-preset" data-eq="sin(x)" data-theta="-41" type="button">sin(x)</button>
+                <button class="chip-btn s3-preset" data-eq="0.15*x^2 + cos(x) - 1" data-theta="-108" type="button">0.15x²+cos(x)-1</button>
+                <button class="chip-btn s3-preset" data-eq="sqrt(x + 5) - 2" data-theta="-41" type="button">√(x+5)-2</button>
+              </div>
+
+              <div id="s3Feedback" class="feedback-line num">
+                Güvenli ayrıştırıcı etkin · Çoklu sekme sınırı: 3 sekme
+              </div>
+            </div>
+          </div>
+
+          <div class="controls-footer">
+            <button id="btnActionPrimary" class="btn-primary" type="button">Lazeri Ateşle</button>
+            <button id="btnActionReset" class="btn-secondary" type="button">Sıfırla</button>
+          </div>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    /* ============================================================
+       1. SAFE TOKEN-BASED MATH EXPRESSION PARSER (NO eval / Function)
+       Supports: + - * / ^, parentheses, implicit mult (2x, 3(x-1)),
+       variables (x, t), constants (e, pi, π),
+       functions (sin, cos, tan, abs, sqrt, ln, log, exp).
+       ============================================================ */
+    const MathParser = (() => {
+      const CONSTANTS = {
+        e: Math.E,
+        pi: Math.PI,
+        'π': Math.PI
+      };
+
+      const FUNCTIONS = {
+        sin: Math.sin,
+        cos: Math.cos,
+        tan: Math.tan,
+        abs: Math.abs,
+        sqrt: (v) => (v < 0 ? NaN : Math.sqrt(v)),
+        ln: (v) => (v <= 0 ? NaN : Math.log(v)),
+        log: (v) => (v <= 0 ? NaN : Math.log10(v)),
+        exp: Math.exp
+      };
+
+      function tokenize(input) {
+        const raw = [];
+        let i = 0;
+        const n = input.length;
+
+        while (i < n) {
+          const ch = input[i];
+          if (/\s/.test(ch)) {
+            i++;
+            continue;
+          }
+          if (ch === ',' || ch === ';') {
+            throw new Error('Ondalık ayırıcı olarak nokta (.) kullanın.');
+          }
+          if (/[0-9.]/.test(ch)) {
+            let start = i;
+            let dotCount = 0;
+            while (i < n && /[0-9.]/.test(input[i])) {
+              if (input[i] === '.') dotCount++;
+              i++;
+            }
+            if (dotCount > 1) throw new Error(`Geçersiz sayı biçimi: "${input.slice(start, i)}"`);
+            const numStr = input.slice(start, i);
+            if (numStr === '.') throw new Error('Tek başına nokta geçersiz.');
+            raw.push({ type: 'NUMBER', value: parseFloat(numStr) });
+            continue;
+          }
+          if (/[a-zA-Zπ]/.test(ch)) {
+            let start = i;
+            while (i < n && /[a-zA-Z0-9_π]/.test(input[i])) i++;
+            const ident = input.slice(start, i).toLowerCase();
+            if (ident === 'x' || ident === 't') {
+              raw.push({ type: 'VAR', value: ident });
+            } else if (Object.prototype.hasOwnProperty.call(CONSTANTS, ident)) {
+              raw.push({ type: 'CONST', value: CONSTANTS[ident], name: ident });
+            } else if (Object.prototype.hasOwnProperty.call(FUNCTIONS, ident)) {
+              raw.push({ type: 'FUNC', value: ident });
+            } else {
+              throw new Error(`İzin verilmeyen ifade: "${ident}"`);
+            }
+            continue;
+          }
+          if ('+-*/^()'.includes(ch)) {
+            raw.push({ type: ch === '(' ? 'LPAREN' : ch === ')' ? 'RPAREN' : 'OP', value: ch });
+            i++;
+            continue;
+          }
+          throw new Error(`Tanınmayan karakter: "${ch}"`);
+        }
+
+        // Insert implicit multiplication tokens cleanly
+        const tokens = [];
+        const isLeftValue = (t) => t.type === 'NUMBER' || t.type === 'VAR' || t.type === 'CONST' || t.type === 'RPAREN';
+        const isRightFactor = (t) => t.type === 'NUMBER' || t.type === 'VAR' || t.type === 'CONST' || t.type === 'FUNC' || t.type === 'LPAREN';
+
+        for (let idx = 0; idx < raw.length; idx++) {
+          const cur = raw[idx];
+          if (idx > 0 && isLeftValue(raw[idx - 1]) && isRightFactor(cur)) {
+            tokens.push({ type: 'OP', value: '*' });
+          }
+          tokens.push(cur);
+        }
+        return tokens;
+      }
+
+      function compile(exprStr) {
+        const trimmed = (exprStr || '').trim();
+        if (!trimmed) {
+          return { ok: false, error: 'Denklem boş olamaz.', fn: null };
+        }
+        let tokens;
+        try {
+          tokens = tokenize(trimmed);
+        } catch (err) {
+          return { ok: false, error: err.message, fn: null };
+        }
+
+        let pos = 0;
+        const peek = () => tokens[pos] || null;
+        const consume = () => tokens[pos++];
+
+        function parseExpr() {
+          let node = parseTerm();
+          while (peek() && peek().type === 'OP' && (peek().value === '+' || peek().value === '-')) {
+            const op = consume().value;
+            const right = parseTerm();
+            node = { kind: 'BIN', op, left: node, right };
+          }
+          return node;
+        }
+
+        function parseTerm() {
+          let node = parseUnary();
+          while (peek() && peek().type === 'OP' && (peek().value === '*' || peek().value === '/')) {
+            const op = consume().value;
+            const right = parseUnary();
+            node = { kind: 'BIN', op, left: node, right };
+          }
+          return node;
+        }
+
+        function parseUnary() {
+          if (peek() && peek().type === 'OP' && (peek().value === '+' || peek().value === '-')) {
+            const op = consume().value;
+            const arg = parseUnary();
+            return op === '-' ? { kind: 'NEG', arg } : arg;
+          }
+          return parsePower();
+        }
+
+        function parsePower() {
+          let base = parsePrimary();
+          if (peek() && peek().type === 'OP' && peek().value === '^') {
+            consume();
+            const exp = parseUnary(); // Right-associative & supports 2^-3, -x^2 = -(x^2)
+            return { kind: 'BIN', op: '^', left: base, right: exp };
+          }
+          return base;
+        }
+
+        function parsePrimary() {
+          const tok = peek();
+          if (!tok) throw new Error('Eksik ifade veya beklenmeyen son.');
+
+          if (tok.type === 'NUMBER' || tok.type === 'CONST') {
+            consume();
+            return { kind: 'NUM', value: tok.value };
+          }
+          if (tok.type === 'VAR') {
+            consume();
+            return { kind: 'VAR', name: tok.value };
+          }
+          if (tok.type === 'FUNC') {
+            const fnName = consume().value;
+            const next = peek();
+            if (!next || next.type !== 'LPAREN') {
+              throw new Error(`"${fnName}" fonksiyonu için parantez bekleniyor: ${fnName}(x)`);
+            }
+            consume(); // (
+            const arg = parseExpr();
+            const close = peek();
+            if (!close || close.type !== 'RPAREN') {
+              throw new Error(`"${fnName}(...)" için kapanış parantezi eksik.`);
+            }
+            consume(); // )
+            return { kind: 'CALL', fn: FUNCTIONS[fnName], arg };
+          }
+          if (tok.type === 'LPAREN') {
+            consume();
+            const inner = parseExpr();
+            const close = peek();
+            if (!close || close.type !== 'RPAREN') {
+              throw new Error('Kapanış parantezi ")" eksik.');
+            }
+            consume();
+            return inner;
+          }
+          throw new Error(`Beklenmeyen simge: "${tok.value}"`);
+        }
+
+        let ast;
+        try {
+          ast = parseExpr();
+          if (pos < tokens.length) {
+            throw new Error(`Fazladan karakter: "${tokens[pos].value}"`);
+          }
+        } catch (err) {
+          return { ok: false, error: err.message, fn: null };
+        }
+
+        function evalNode(node, x) {
+          switch (node.kind) {
+            case 'NUM': return node.value;
+            case 'VAR': return x;
+            case 'NEG': return -evalNode(node.arg, x);
+            case 'CALL': {
+              const v = evalNode(node.arg, x);
+              return Number.isFinite(v) ? node.fn(v) : NaN;
+            }
+            case 'BIN': {
+              const l = evalNode(node.left, x);
+              const r = evalNode(node.right, x);
+              if (!Number.isFinite(l) || !Number.isFinite(r)) return NaN;
+              switch (node.op) {
+                case '+': return l + r;
+                case '-': return l - r;
+                case '*': return l * r;
+                case '/': return Math.abs(r) < 1e-12 ? NaN : l / r;
+                case '^': return Math.pow(l, r);
+                default: return NaN;
+              }
+            }
+            default: return NaN;
+          }
+        }
+
+        return {
+          ok: true,
+          error: null,
+          fn: (x) => evalNode(ast, x)
+        };
+      }
+
+      return { compile };
+    })();
+
+    /* ============================================================
+       2. PHYSICS & CALCULUS ENGINE
+       ============================================================ */
+    const BOUNDS = { xMin: -6.5, xMax: 6.5, wallX: 7.2, wallYMin: -3.6, wallYMax: 8.2 };
+
+    function safeDeriv(f, x) {
+      const h = 1e-4;
+      const fp = f(x + h);
+      const fm = f(x - h);
+      if (Number.isFinite(fp) && Number.isFinite(fm)) {
+        return (fp - fm) / (2 * h);
+      }
+      const fc = f(x);
+      if (Number.isFinite(fp) && Number.isFinite(fc)) return (fp - fc) / h;
+      if (Number.isFinite(fm) && Number.isFinite(fc)) return (fc - fm) / h;
+      return NaN;
+    }
+
+    function closestPointOnRayToTarget(ox, oy, dx, dy, tx, ty, maxS) {
+      const s = Math.max(0, Math.min(maxS, (tx - ox) * dx + (ty - oy) * dy));
+      const px = ox + s * dx;
+      const py = oy + s * dy;
+      return Math.hypot(tx - px, ty - py);
+    }
+
+    function traceOpticalSystem({
+      source,
+      thetaDeg,
+      target,
+      hitRadius,
+      f,
+      fPrime,
+      maxBounces = 1,
+      requireBounce = true
+    }) {
+      const rad = (thetaDeg * Math.PI) / 180;
+      let ox = source.x;
+      let oy = source.y;
+      let dx = Math.cos(rad);
+      let dy = Math.sin(rad);
+
+      const segments = [];
+      const bounces = [];
+      let hitTarget = false;
+      let hitWall = false;
+      let minTargetDist = Infinity;
+      let finalPoint = { x: ox, y: oy };
+
+      for (let b = 0; b <= maxBounces; b++) {
+        // 1. Target sphere intersection
+        let sTarget = Infinity;
+        const mx = ox - target.x;
+        const my = oy - target.y;
+        const bCoef = mx * dx + my * dy;
+        const cCoef = mx * mx + my * my - hitRadius * hitRadius;
+        const disc = bCoef * bCoef - cCoef;
+        if (disc >= 0) {
+          const sq = Math.sqrt(disc);
+          const s1 = -bCoef - sq;
+          const s2 = -bCoef + sq;
+          if (s1 > 1e-3) sTarget = s1;
+          else if (s2 > 1e-3) sTarget = s2;
+        }
+
+        // 2. Mirror curve intersection via scan + bisection
+        let sCurve = Infinity;
+        const ds = 0.03;
+        const sMax = 24.0;
+        const evalG = (s) => {
+          const cx = ox + s * dx;
+          if (cx < BOUNDS.xMin || cx > BOUNDS.xMax) return NaN;
+          const cy = f(cx);
+          if (!Number.isFinite(cy) || Math.abs(cy) > 30) return NaN;
+          return (oy + s * dy) - cy;
+        };
+
+        let sPrev = 0.005;
+        let gPrev = evalG(sPrev);
+        for (let sCur = sPrev + ds; sCur <= sMax; sCur += ds) {
+          const gCur = evalG(sCur);
+          if (Number.isFinite(gPrev) && Number.isFinite(gCur)) {
+            if (gPrev * gCur <= 0) {
+              let a = sPrev;
+              let c = sCur;
+              let ga = gPrev;
+              for (let it = 0; it < 32; it++) {
+                const m = 0.5 * (a + c);
+                const gm = evalG(m);
+                if (!Number.isFinite(gm)) break;
+                if (ga * gm <= 0) {
+                  c = m;
+                } else {
+                  a = m;
+                  ga = gm;
+                }
+              }
+              const sm = 0.5 * (a + c);
+              const gm = evalG(sm);
+              const xm = ox + sm * dx;
+              const yL = f(xm - 1e-3);
+              const yR = f(xm + 1e-3);
+              const continuous = Number.isFinite(yL) && Number.isFinite(yR) && Math.abs(yL - yR) < 0.8;
+              if (Number.isFinite(gm) && Math.abs(gm) < 1e-2 && continuous) {
+                sCurve = sm;
+                break;
+              }
+            } else if (Math.abs(gCur) < 0.012) {
+              // Grazing tangency check only when sign does NOT flip on either side
+              const gNext = evalG(sCur + ds);
+              const xL = ox + (sCur - ds) * dx;
+              const xR = ox + (sCur + ds) * dx;
+              if (
+                xL >= BOUNDS.xMin && xR <= BOUNDS.xMax &&
+                Number.isFinite(gNext) &&
+                gPrev * gCur > 0 && gCur * gNext > 0 &&
+                Math.abs(gCur) <= Math.abs(gPrev) && Math.abs(gCur) <= Math.abs(gNext)
+              ) {
+                let lo = sCur - ds;
+                let hi = sCur + ds;
+                for (let it = 0; it < 24; it++) {
+                  const m1 = lo + (hi - lo) / 3;
+                  const m2 = hi - (hi - lo) / 3;
+                  if (Math.abs(evalG(m1)) < Math.abs(evalG(m2))) hi = m2;
+                  else lo = m1;
+                }
+                const sm = 0.5 * (lo + hi);
+                if (Math.abs(evalG(sm)) < 1e-3) {
+                  sCurve = sm;
+                  break;
+                }
+              }
+            }
+          }
+          sPrev = sCur;
+          gPrev = gCur;
+        }
+
+        // 3. Canyon wall bounds
+        let sWall = 24.0;
+        if (Math.abs(dx) > 1e-7) {
+          const sx1 = (-BOUNDS.wallX - ox) / dx;
+          const sx2 = (BOUNDS.wallX - ox) / dx;
+          if (sx1 > 1e-3 && sx1 < sWall) sWall = sx1;
+          if (sx2 > 1e-3 && sx2 < sWall) sWall = sx2;
+        }
+        if (Math.abs(dy) > 1e-7) {
+          const sy1 = (BOUNDS.wallYMin - oy) / dy;
+          const sy2 = (BOUNDS.wallYMax - oy) / dy;
+          if (sy1 > 1e-3 && sy1 < sWall) sWall = sy1;
+          if (sy2 > 1e-3 && sy2 < sWall) sWall = sy2;
+        }
+
+        const bestS = Math.min(sTarget, sCurve, sWall);
+        const segDist = closestPointOnRayToTarget(ox, oy, dx, dy, target.x, target.y, bestS);
+        if (!requireBounce || b > 0) {
+          minTargetDist = Math.min(minTargetDist, segDist);
+        }
+
+        if (sTarget <= sCurve && sTarget <= sWall && Number.isFinite(sTarget)) {
+          const hx = ox + sTarget * dx;
+          const hy = oy + sTarget * dy;
+          segments.push({ x1: ox, y1: oy, x2: hx, y2: hy, kind: 'target' });
+          finalPoint = { x: hx, y: hy };
+          if (!requireBounce || b > 0) {
+            hitTarget = true;
+            minTargetDist = 0;
+          }
+          break;
+        }
+
+        if (sCurve <= sWall && Number.isFinite(sCurve) && b < maxBounces) {
+          const hx = ox + sCurve * dx;
+          const hy = oy + sCurve * dy;
+          segments.push({ x1: ox, y1: oy, x2: hx, y2: hy, kind: 'bounce' });
+
+          let slope = fPrime ? fPrime(hx) : safeDeriv(f, hx);
+          if (!Number.isFinite(slope)) slope = 0;
+          const clampedSlope = Math.max(-200, Math.min(200, slope));
+
+          // Normal vector n = (-f'(x), 1) normalized and flipped against incoming ray
+          let nx = -clampedSlope;
+          let ny = 1.0;
+          const nLen = Math.hypot(nx, ny);
+          nx /= nLen;
+          ny /= nLen;
+          if (dx * nx + dy * ny > 0) {
+            nx = -nx;
+            ny = -ny;
+          }
+
+          const dot = dx * nx + dy * ny;
+          let rx = dx - 2 * dot * nx;
+          let ry = dy - 2 * dot * ny;
+          const rLen = Math.hypot(rx, ry);
+          rx /= rLen;
+          ry /= rLen;
+
+          // Incidence angle between -d and n
+          const cosInc = Math.max(-1, Math.min(1, -(dx * nx + dy * ny)));
+          const alphaDeg = (Math.acos(cosInc) * 180) / Math.PI;
+
+          bounces.push({
+            index: b,
+            x: hx,
+            y: hy,
+            slope,
+            normalSlope: Math.abs(slope) < 1e-5 ? Infinity : -1 / slope,
+            inDir: { x: dx, y: dy },
+            outDir: { x: rx, y: ry },
+            normal: { x: nx, y: ny },
+            alphaDeg
+          });
+
+          ox = hx + nx * 1e-5;
+          oy = hy + ny * 1e-5;
+          dx = rx;
+          dy = ry;
+        } else {
+          const hx = ox + bestS * dx;
+          const hy = oy + bestS * dy;
+          segments.push({ x1: ox, y1: oy, x2: hx, y2: hy, kind: 'wall' });
+          finalPoint = { x: hx, y: hy };
+          hitWall = true;
+          break;
+        }
+      }
+
+      if (!Number.isFinite(minTargetDist)) {
+        minTargetDist = closestPointOnRayToTarget(source.x, source.y, Math.cos(rad), Math.sin(rad), target.x, target.y, 18);
+      }
+
+      return {
+        segments,
+        bounces,
+        hitTarget,
+        hitWall,
+        minTargetDist,
+        finalPoint
+      };
+    }
+
+    function computeExtremumSeries({ f, source, target, mode, xMin, xMax }) {
+      const steps = 160;
+      const samples = [];
+      const evalMetric = (x) => {
+        const y = f(x);
+        if (!Number.isFinite(y) || Math.abs(y) > 28) return NaN;
+        if (mode === 'optic') {
+          return Math.hypot(x - source.x, y - source.y) + Math.hypot(x - target.x, y - target.y);
+        }
+        // D(x): closest distance from curve to source (Stage 2) or target (Stage 1/3)
+        const ref = state.stage === 2 ? source : target;
+        return Math.hypot(x - ref.x, y - ref.y);
+      };
+
+      const h = 1e-3;
+      for (let i = 0; i <= steps; i++) {
+        const x = xMin + ((xMax - xMin) * i) / steps;
+        const val = evalMetric(x);
+        const vp = evalMetric(x + h);
+        const vm = evalMetric(x - h);
+        const deriv = Number.isFinite(vp) && Number.isFinite(vm) ? (vp - vm) / (2 * h) : NaN;
+        samples.push({ x, val, deriv });
+      }
+
+      // Find L'(x)=0 or D'(x)=0 critical points (plus horizontal inflection if |deriv| < 0.015)
+      const roots = [];
+      for (let i = 1; i < samples.length; i++) {
+        const p = samples[i - 1];
+        const c = samples[i];
+        if (!Number.isFinite(p.deriv) || !Number.isFinite(c.deriv)) continue;
+        if (p.deriv * c.deriv <= 0) {
+          let a = p.x;
+          let b = c.x;
+          let da = p.deriv;
+          for (let it = 0; it < 20; it++) {
+            const m = 0.5 * (a + b);
+            const vp = evalMetric(m + 1e-4);
+            const vm = evalMetric(m - 1e-4);
+            if (!Number.isFinite(vp) || !Number.isFinite(vm)) break;
+            const dm = (vp - vm) / 2e-4;
+            if (da * dm <= 0) b = m;
+            else {
+              a = m;
+              da = dm;
+            }
+          }
+          const xr = 0.5 * (a + b);
+          const vr = evalMetric(xr);
+          if (!Number.isFinite(vr)) continue;
+
+          // Filter out transmission crossing when in optic mode
+          let isReflectionRoot = true;
+          if (mode === 'optic') {
+            const yr = f(xr);
+            const slope = safeDeriv(f, xr);
+            const nx = -slope;
+            const ny = 1;
+            const uSx = xr - source.x;
+            const uSy = yr - source.y;
+            const uTx = target.x - xr;
+            const uTy = target.y - yr;
+            const sideIn = uSx * nx + uSy * ny;
+            const sideOut = uTx * nx + uTy * ny;
+            // Reflection keeps S and T on same side of mirror -> opposite signed projections along normal
+            if (sideIn * sideOut > 0) isReflectionRoot = false;
+          }
+
+          if (isReflectionRoot) {
+            const dL = (evalMetric(xr - 0.02 + 1e-4) - evalMetric(xr - 0.02 - 1e-4)) / 2e-4;
+            const dR = (evalMetric(xr + 0.02 + 1e-4) - evalMetric(xr + 0.02 - 1e-4)) / 2e-4;
+            const kind = dL < 0 && dR > 0 ? 'MIN' : dL > 0 && dR < 0 ? 'MAX' : 'DURAK';
+            roots.push({ x: xr, val: vr, kind });
+          }
+        }
+      }
+
+      // Check Stage 2 exact reflection inflection L'(2)=0 if missed by sign-change scan
+      if (mode === 'optic' && state.stage === 2) {
+        const dAt2 = (evalMetric(2 + 1e-4) - evalMetric(2 - 1e-4)) / 2e-4;
+        if (Number.isFinite(dAt2) && Math.abs(dAt2) < 0.03 && !roots.some((r) => Math.abs(r.x - 2) < 0.15)) {
+          roots.push({ x: 2, val: evalMetric(2), kind: 'KRİTİK' });
+        }
+      }
+
+      return { samples, roots };
+    }
+
+    /* ============================================================
+       3. APPLICATION STATE
+       ============================================================ */
+    const state = {
+      stage: 1,
+      extremumMode: 'optic', // 'optic' | 'dist'
+      activeBounceIdx: 0,
+      pulseProgress: 1.0, // 0 -> 1 animation when firing laser
+      pulseAnimating: false,
+      s1: {
+        a: 0.20,
+        c: 0.0,
+        theta: -65.0,
+        showFocus: true
+      },
+      s2: {
+        aInput: '',
+        mtInput: '',
+        tested: false,
+        testedA: 0.25,
+        testedMt: -1,
+        passed: false,
+        feedback: "Yansıma önizlemesi gizli. Önce mₜ = f'(2) ve a değerlerini girip Test Et'e bas."
+      },
+      s3: {
+        eqStr: '0.2*x^2 - 1',
+        theta: -55.0,
+        compiled: MathParser.compile('0.2*x^2 - 1')
+      },
+      lastTrace: null,
+      lastExtremum: null
+    };
+
+    function getStageConfig() {
+      if (state.stage === 1) {
+        const { a, c, theta } = state.s1;
+        return {
+          source: { x: -4, y: 6 },
+          target: { x: 5, y: 4 },
+          hitRadius: 0.30,
+          f: (x) => a * x * x + c,
+          fPrime: (x) => 2 * a * x,
+          thetaDeg: theta,
+          maxBounces: 1,
+          hidePreview: false,
+          focus: { x: 0, y: c + 1 / (4 * a), p: 1 / (4 * a) },
+          xRange: [-5.5, 5.8]
+        };
+      }
+      if (state.stage === 2) {
+        const aVal = state.s2.tested ? state.s2.testedA : 0.14;
+        return {
+          source: { x: 2, y: 6 },
+          target: { x: 6, y: 2 },
+          hitRadius: 0.08,
+          visualCrystalRadius: 0.34,
+          f: (x) => aVal * (x - 4) * (x - 4) + 1,
+          fPrime: (x) => 2 * aVal * (x - 4),
+          thetaDeg: -90,
+          maxBounces: 1,
+          hidePreview: !state.s2.tested,
+          focus: null,
+          xRange: [-1.0, 6.2]
+        };
+      }
+      const fn = state.s3.compiled.ok ? state.s3.compiled.fn : () => NaN;
+      return {
+        source: { x: -4, y: 6 },
+        target: { x: 5, y: 4 },
+        hitRadius: 0.30,
+        f: fn,
+        fPrime: null,
+        thetaDeg: state.s3.theta,
+        maxBounces: 3,
+        hidePreview: false,
+        focus: null,
+        xRange: [-5.5, 5.8]
+      };
+    }
+
+    /* ============================================================
+       4. 3D THREE.JS CRYSTAL CANYON LAB
+       ============================================================ */
+    const Lab3D = (() => {
+      const container = document.getElementById('viewport3d');
+      let renderer, scene, camera, controls;
+      let mirrorGroup, beamGroup, markerGroup, focusGroup, crystalGroup;
+      let crystalMesh, crystalWire, haloMesh, crystalLight;
+      let emitterPivot;
+      let crystalExpand = 0;
+
+      function init() {
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x141414);
+
+        const w = Math.max(container.clientWidth, 300);
+        const h = Math.max(container.clientHeight, 300);
+        camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 120);
+        camera.position.set(0.6, 2.3, 14.2);
+
+        try {
+          renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        } catch (err) {
+          container.innerHTML = '<div style="color:#eee;padding:20px;font-size:13px;">WebGL başlatılamadı.</div>';
+          return false;
+        }
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(w, h);
+        container.appendChild(renderer.domElement);
+
+        controls = new OrbitControls(camera, renderer.domElement);
+        controls.target.set(0.7, 1.9, 0);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.08;
+        controls.minDistance = 5;
+        controls.maxDistance = 30;
+        controls.update();
+
+        // Studio lights
+        scene.add(new THREE.AmbientLight(0xdbeafe, 0.72));
+        const keyLight = new THREE.DirectionalLight(0xffffff, 1.35);
+        keyLight.position.set(4, 10, 9);
+        scene.add(keyLight);
+
+        const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.65);
+        rimLight.position.set(-7, -2, -5);
+        scene.add(rimLight);
+
+        buildCanyonBackdrop();
+
+        mirrorGroup = new THREE.Group();
+        beamGroup = new THREE.Group();
+        markerGroup = new THREE.Group();
+        focusGroup = new THREE.Group();
+        crystalGroup = new THREE.Group();
+        scene.add(mirrorGroup, beamGroup, markerGroup, focusGroup, crystalGroup);
+
+        buildEmitter();
+        buildCrystal();
+
+        const ro = new ResizeObserver(() => {
+          const nw = container.clientWidth;
+          const nh = container.clientHeight;
+          if (nw > 0 && nh > 0 && renderer) {
+            camera.aspect = nw / nh;
+            camera.updateProjectionMatrix();
+            renderer.setSize(nw, nh);
+          }
+        });
+        ro.observe(container);
+
+        return true;
+      }
+
+      function buildCanyonBackdrop() {
+        // Floor grid at y = -3.6
+        const floorGrid = new THREE.GridHelper(18, 18, 0x333333, 0x222222);
+        floorGrid.position.set(0, BOUNDS.wallYMin, 0);
+        scene.add(floorGrid);
+
+        // Vertical math plane grid at z = -1.1
+        const gridPts = [];
+        for (let x = -7; x <= 7; x++) {
+          gridPts.push(new THREE.Vector3(x, BOUNDS.wallYMin, -1.05), new THREE.Vector3(x, BOUNDS.wallYMax, -1.05));
+        }
+        for (let y = -3; y <= 8; y++) {
+          gridPts.push(new THREE.Vector3(-7, y, -1.05), new THREE.Vector3(7, y, -1.05));
+        }
+        const gridGeo = new THREE.BufferGeometry().setFromPoints(gridPts);
+        const gridLines = new THREE.LineSegments(gridGeo, new THREE.LineBasicMaterial({ color: 0x242424 }));
+        scene.add(gridLines);
+
+        // Main x=0 and y=0 axes on z = -1.03
+        const axisMat = new THREE.LineBasicMaterial({ color: 0x454545 });
+        const xAxisGeo = new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(-7, 0, -1.03),
+          new THREE.Vector3(7, 0, -1.03)
+        ]);
+        const yAxisGeo = new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(0, BOUNDS.wallYMin, -1.03),
+          new THREE.Vector3(0, BOUNDS.wallYMax, -1.03)
+        ]);
+        scene.add(new THREE.Line(xAxisGeo, axisMat), new THREE.Line(yAxisGeo, axisMat));
+
+        // Left & right canyon blocker pillars
+        const wallMat = new THREE.MeshStandardMaterial({
+          color: 0x1d1f24,
+          roughness: 0.75,
+          metalness: 0.2,
+          transparent: true,
+          opacity: 0.78
+        });
+        const pillarGeo = new THREE.BoxGeometry(0.32, BOUNDS.wallYMax - BOUNDS.wallYMin, 2.2);
+        const leftWall = new THREE.Mesh(pillarGeo, wallMat);
+        leftWall.position.set(-BOUNDS.wallX - 0.16, 2.3, 0);
+        const rightWall = new THREE.Mesh(pillarGeo, wallMat);
+        rightWall.position.set(BOUNDS.wallX + 0.16, 2.3, 0);
+        scene.add(leftWall, rightWall);
+      }
+
+      function buildEmitter() {
+        emitterPivot = new THREE.Group();
+        const housingMat = new THREE.MeshStandardMaterial({ color: 0x2b303a, metalness: 0.7, roughness: 0.3 });
+        const mount = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.35, 16), housingMat);
+        mount.rotation.x = Math.PI / 2;
+        emitterPivot.add(mount);
+
+        const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 0.65, 16), housingMat);
+        barrel.rotation.z = -Math.PI / 2;
+        barrel.position.set(0.32, 0, 0);
+        emitterPivot.add(barrel);
+
+        const nozzle = new THREE.Mesh(
+          new THREE.SphereGeometry(0.095, 12, 12),
+          new THREE.MeshBasicMaterial({ color: 0xff3b5c })
+        );
+        nozzle.position.set(0.64, 0, 0);
+        emitterPivot.add(nozzle);
+        scene.add(emitterPivot);
+      }
+
+      function buildCrystal() {
+        crystalMesh = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.34, 0),
+          new THREE.MeshStandardMaterial({
+            color: 0x38bdf8,
+            emissive: 0x0a2e45,
+            emissiveIntensity: 0.8,
+            roughness: 0.18,
+            metalness: 0.25,
+            transparent: true,
+            opacity: 0.92
+          })
+        );
+        crystalWire = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.36, 0),
+          new THREE.MeshBasicMaterial({ color: 0xbae6fd, wireframe: true, transparent: true, opacity: 0.45 })
+        );
+        haloMesh = new THREE.Mesh(
+          new THREE.SphereGeometry(0.45, 24, 24),
+          new THREE.MeshBasicMaterial({
+            color: 0x00f5d4,
+            transparent: true,
+            opacity: 0.0,
+            depthWrite: false
+          })
+        );
+        crystalLight = new THREE.PointLight(0x00f5d4, 0, 7);
+
+        const pedestal = new THREE.Mesh(
+          new THREE.RingGeometry(0.08, 0.14, 20),
+          new THREE.MeshBasicMaterial({ color: 0x0275fd, side: THREE.DoubleSide })
+        );
+
+        crystalGroup.add(crystalMesh, crystalWire, haloMesh, crystalLight, pedestal);
+      }
+
+      function clearGroup(grp) {
+        while (grp.children.length > 0) {
+          const obj = grp.children.pop();
+          obj.traverse((child) => {
+            if (child.geometry) child.geometry.dispose();
+            if (child.material) {
+              if (Array.isArray(child.material)) child.material.forEach((m) => m.dispose());
+              else child.material.dispose();
+            }
+          });
+          if (typeof obj.dispose === 'function') obj.dispose();
+        }
+      }
+
+      function rebuildMirror(f) {
+        clearGroup(mirrorGroup);
+        const samples = 240;
+        const runs = [];
+        let cur = [];
+
+        for (let i = 0; i <= stepsCount(samples); i++) {
+          const x = BOUNDS.xMin + ((BOUNDS.xMax - BOUNDS.xMin) * i) / samples;
+          const y = f(x);
+          const valid = Number.isFinite(y) && Math.abs(y) <= 10.5;
+          if (!valid) {
+            if (cur.length >= 2) runs.push(cur);
+            cur = [];
+            continue;
+          }
+          if (cur.length > 0 && Math.abs(y - cur[cur.length - 1].y) > 2.4) {
+            if (cur.length >= 2) runs.push(cur);
+            cur = [];
+          }
+          cur.push({ x, y });
+        }
+        if (cur.length >= 2) runs.push(cur);
+
+        const topMat = new THREE.MeshStandardMaterial({
+          color: 0x7be0ff,
+          emissive: 0x092434,
+          metalness: 0.82,
+          roughness: 0.16,
+          side: THREE.DoubleSide
+        });
+        const edgeMat = new THREE.LineBasicMaterial({ color: 0xe0f7ff });
+        const depthHalf = 0.85;
+
+        for (const run of runs) {
+          const positions = [];
+          const indices = [];
+          const topLinePts = [];
+
+          for (let i = 0; i < run.length; i++) {
+            const p = run[i];
+            positions.push(p.x, p.y, -depthHalf);
+            positions.push(p.x, p.y, depthHalf);
+            topLinePts.push(new THREE.Vector3(p.x, p.y + 0.008, depthHalf));
+
+            if (i < run.length - 1) {
+              const b = i * 2;
+              indices.push(b, b + 1, b + 2);
+              indices.push(b + 1, b + 3, b + 2);
+            }
+          }
+
+          const geo = new THREE.BufferGeometry();
+          geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+          geo.setIndex(indices);
+          geo.computeVertexNormals();
+          mirrorGroup.add(new THREE.Mesh(geo, topMat));
+
+          const lineGeo = new THREE.BufferGeometry().setFromPoints(topLinePts);
+          mirrorGroup.add(new THREE.Line(lineGeo, edgeMat));
+        }
+      }
+
+      function stepsCount(n) {
+        return n;
+      }
+
+      function addCylinderSegment(parent, x1, y1, x2, y2, radius, color, opacity = 1.0) {
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const len = Math.hypot(dx, dy);
+        if (len < 1e-4) return;
+        const geo = new THREE.CylinderGeometry(radius, radius, len, 10, 1);
+        const mat = new THREE.MeshBasicMaterial({
+          color,
+          transparent: opacity < 1,
+          opacity
+        });
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.set(0.5 * (x1 + x2), 0.5 * (y1 + y2), 0);
+        mesh.rotation.z = Math.atan2(dy, dx) - Math.PI / 2;
+        parent.add(mesh);
+      }
+
+      function syncScene(cfg, trace, rebuild = true) {
+        if (!renderer) return;
+
+        // Emitter pose
+        emitterPivot.position.set(cfg.source.x, cfg.source.y, 0);
+        emitterPivot.rotation.z = (cfg.thetaDeg * Math.PI) / 180;
+
+        // Target crystal pose
+        crystalGroup.position.set(cfg.target.x, cfg.target.y, 0);
+
+        if (rebuild) rebuildMirror(cfg.f);
+
+        // Focus marker (Stage 1)
+        clearGroup(focusGroup);
+        if (cfg.focus && state.stage === 1 && state.s1.showFocus && Math.abs(cfg.focus.y) < 12) {
+          const fy = cfg.focus.y;
+          const focusDiamond = new THREE.Mesh(
+            new THREE.OctahedronGeometry(0.16, 0),
+            new THREE.MeshBasicMaterial({ color: 0xffd60a, wireframe: true })
+          );
+          focusDiamond.position.set(0, fy, 0);
+          focusGroup.add(focusDiamond);
+
+          const axisPts = [
+            new THREE.Vector3(0, cfg.f(0), 0),
+            new THREE.Vector3(0, fy, 0)
+          ];
+          const axisLine = new THREE.Line(
+            new THREE.BufferGeometry().setFromPoints(axisPts),
+            new THREE.LineDashedMaterial({ color: 0xffd60a, dashSize: 0.15, gapSize: 0.1 })
+          );
+          axisLine.computeLineDistances();
+          focusGroup.add(axisLine);
+        }
+
+        // Laser beam + tangency markers
+        clearGroup(beamGroup);
+        clearGroup(markerGroup);
+
+        if (cfg.hidePreview) {
+          // Stage 2 before Test Et: draw only faint vertical guide beam stopping at mirror
+          const yHit = cfg.f(cfg.source.x);
+          if (Number.isFinite(yHit)) {
+            addCylinderSegment(beamGroup, cfg.source.x, cfg.source.y, cfg.source.x, yHit, 0.02, 0x888888, 0.55);
+          }
+          crystalMesh.material.color.setHex(0x38bdf8);
+          crystalMesh.material.emissive.setHex(0x0a2e45);
+          crystalMesh.material.emissiveIntensity = 0.7;
+          crystalLight.intensity = 0;
+          haloMesh.material.opacity = 0;
+          return;
+        }
+
+        // Compute total path length for smooth pulse progress
+        const segLengths = trace.segments.map((s) => Math.hypot(s.x2 - s.x1, s.y2 - s.y1));
+        const totalLen = segLengths.reduce((a, b) => a + b, 0);
+        let remaining = totalLen * state.pulseProgress;
+
+        for (let i = 0; i < trace.segments.length; i++) {
+          if (remaining <= 0) break;
+          const seg = trace.segments[i];
+          const len = segLengths[i];
+          const frac = len > 1e-6 ? Math.min(1, remaining / len) : 1;
+          const ex = seg.x1 + (seg.x2 - seg.x1) * frac;
+          const ey = seg.y1 + (seg.y2 - seg.y1) * frac;
+          const beamColor = trace.hitTarget && i > 0 ? 0xff4d6d : 0xff3b5c;
+          addCylinderSegment(beamGroup, seg.x1, seg.y1, ex, ey, 0.032, beamColor, 1.0);
+          addCylinderSegment(beamGroup, seg.x1, seg.y1, ex, ey, 0.09, beamColor, 0.22);
+          remaining -= len;
+        }
+
+        // Tangency markers (normal + tangent) for each bounce reached
+        let accumLen = 0;
+        for (let i = 0; i < trace.bounces.length; i++) {
+          accumLen += segLengths[i] || 0;
+          if (totalLen * state.pulseProgress + 0.05 < accumLen) continue;
+          const b = trace.bounces[i];
+
+          // Contact dot
+          const dot = new THREE.Mesh(
+            new THREE.SphereGeometry(0.08, 14, 14),
+            new THREE.MeshBasicMaterial({ color: 0xffffff })
+          );
+          dot.position.set(b.x, b.y, 0);
+          markerGroup.add(dot);
+
+          // Normal vector arrow (blue)
+          const nDir = new THREE.Vector3(b.normal.x, b.normal.y, 0);
+          const arrow = new THREE.ArrowHelper(nDir, new THREE.Vector3(b.x, b.y, 0), 1.45, 0x4da3ff, 0.24, 0.14);
+          markerGroup.add(arrow);
+
+          // Tangent line segment (gold)
+          const tLen = Math.hypot(1, b.slope);
+          const tx = (1 / tLen) * 1.45;
+          const ty = (b.slope / tLen) * 1.45;
+          const tanGeo = new THREE.BufferGeometry().setFromPoints([
+            new THREE.Vector3(b.x - tx, b.y - ty, 0.01),
+            new THREE.Vector3(b.x + tx, b.y + ty, 0.01)
+          ]);
+          markerGroup.add(new THREE.Line(tanGeo, new THREE.LineBasicMaterial({ color: 0xffd60a })));
+        }
+
+        // Wall impact spark if missed
+        if (trace.hitWall && state.pulseProgress >= 0.99) {
+          const spark = new THREE.Mesh(
+            new THREE.RingGeometry(0.06, 0.14, 18),
+            new THREE.MeshBasicMaterial({ color: 0xff3b5c, side: THREE.DoubleSide, transparent: true, opacity: 0.75 })
+          );
+          spark.position.set(trace.finalPoint.x, trace.finalPoint.y, 0.02);
+          markerGroup.add(spark);
+        }
+
+        // Crystal illumination state
+        const lit = !cfg.hidePreview && trace.hitTarget && state.pulseProgress >= 0.96 && (state.stage !== 2 || state.s2.passed);
+        if (lit) {
+          crystalMesh.material.color.setHex(0x00f5d4);
+          crystalMesh.material.emissive.setHex(0x00e5ff);
+          crystalMesh.material.emissiveIntensity = 1.9;
+          crystalLight.intensity = 3.2;
+        } else {
+          crystalMesh.material.color.setHex(0x38bdf8);
+          crystalMesh.material.emissive.setHex(0x0a2e45);
+          crystalMesh.material.emissiveIntensity = 0.75;
+          crystalLight.intensity = 0;
+        }
+      }
+
+      function setCameraView(mode) {
+        if (!controls || !camera) return;
+        if (mode === 'front') {
+          camera.position.set(0.6, 2.0, 15.2);
+          controls.target.set(0.6, 2.0, 0);
+        } else {
+          camera.position.set(0.6, 2.3, 14.2);
+          controls.target.set(0.7, 1.9, 0);
+        }
+        controls.update();
+      }
+
+      function renderTick(dt, isLit) {
+        if (!renderer) return;
+        crystalMesh.rotation.y += dt * (isLit ? 1.8 : 0.55);
+        crystalWire.rotation.y = crystalMesh.rotation.y;
+
+        if (isLit) {
+          crystalExpand = (crystalExpand + dt * 1.15) % 1.0;
+          const sc = 1.0 + crystalExpand * 2.1;
+          haloMesh.scale.setScalar(sc);
+          haloMesh.material.opacity = (1 - crystalExpand) * 0.48;
+          crystalMesh.scale.setScalar(1.16 + Math.sin(performance.now() * 0.006) * 0.06);
+        } else {
+          haloMesh.scale.setScalar(1.0);
+          haloMesh.material.opacity = 0;
+          crystalMesh.scale.setScalar(1.0);
+        }
+
+        controls.update();
+        renderer.render(scene, camera);
+      }
+
+      return { init, syncScene, setCameraView, renderTick };
+    })();
+
+    /* ============================================================
+       5. 2D OPTICAL MICROSCOPE & EXTREMUM CANVAS
+       ============================================================ */
+    const Microscope2D = (() => {
+      const canvas = document.getElementById('microscopeCanvas');
+      const ctx = canvas.getContext('2d');
+      let width = 360;
+      let height = 360;
+
+      const ro = new ResizeObserver(() => {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = canvas.clientWidth;
+        const h = canvas.clientHeight;
+        if (w > 0 && h > 0) {
+          width = w;
+          height = h;
+          canvas.width = Math.round(w * dpr);
+          canvas.height = Math.round(h * dpr);
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          draw();
+        }
+      });
+      ro.observe(canvas);
+
+      function draw() {
+        const cfg = getStageConfig();
+        const trace = state.lastTrace;
+        const ext = state.lastExtremum;
+        if (!trace) return;
+
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, width, height);
+
+        const splitY = Math.round(height * 0.54);
+
+        // Upper Half: Tangency Point Optical Microscope
+        drawUpperMicroscope(0, 0, width, splitY, cfg, trace);
+
+        // Divider
+        ctx.strokeStyle = '#e6e6e6';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(0, splitY + 0.5);
+        ctx.lineTo(width, splitY + 0.5);
+        ctx.stroke();
+
+        // Lower Half: Extremum Graph L(x) / D(x) & Derivative = 0
+        drawLowerExtremum(0, splitY + 1, width, height - splitY - 1, cfg, trace, ext);
+      }
+
+      function drawUpperMicroscope(ox, oy, w, h, cfg, trace) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(ox, oy, w, h);
+        ctx.clip();
+
+        if (cfg.hidePreview) {
+          // Stage 2 hidden preview state
+          ctx.fillStyle = '#fafafa';
+          ctx.fillRect(ox, oy, w, h);
+          ctx.strokeStyle = '#ececec';
+          ctx.lineWidth = 1;
+          for (let gx = 20; gx < w; gx += 28) {
+            ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, h); ctx.stroke();
+          }
+          for (let gy = 20; gy < h; gy += 28) {
+            ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(w, gy); ctx.stroke();
+          }
+          // Vertical downward incoming ray cue
+          ctx.strokeStyle = '#555555';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([5, 4]);
+          ctx.beginPath();
+          ctx.moveTo(w / 2, 16);
+          ctx.lineTo(w / 2, h / 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          ctx.fillStyle = '#555555';
+          ctx.font = '600 12px "Inter", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('Önizleme gizli — Test Et ile yansımayı doğrula', w / 2, h / 2 + 24);
+          ctx.restore();
+          return;
+        }
+
+        const bounceIdx = Math.min(state.activeBounceIdx, Math.max(0, trace.bounces.length - 1));
+        const b = trace.bounces[bounceIdx];
+        if (!b) {
+          ctx.fillStyle = '#555555';
+          ctx.font = '500 12px "Inter", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('Işın ayna eğrisine temas etmedi', w / 2, h / 2);
+          ctx.restore();
+          return;
+        }
+
+        const span = 1.65;
+        const scale = Math.min(w, h) / (span * 2);
+        const cx = ox + w * 0.5;
+        const cy = oy + h * 0.52;
+        const toPx = (wx, wy) => [cx + (wx - b.x) * scale, cy - (wy - b.y) * scale];
+
+        // Fine engineering grid
+        ctx.strokeStyle = '#f2f2f2';
+        ctx.lineWidth = 1;
+        const step = 0.5;
+        const startX = Math.floor((b.x - w / (2 * scale)) / step) * step;
+        const endX = b.x + w / (2 * scale);
+        for (let gx = startX; gx <= endX; gx += step) {
+          const [px] = toPx(gx, b.y);
+          ctx.beginPath(); ctx.moveTo(px, oy); ctx.lineTo(px, oy + h); ctx.stroke();
+        }
+        const startY = Math.floor((b.y - h / (2 * scale)) / step) * step;
+        const endY = b.y + h / (2 * scale);
+        for (let gy = startY; gy <= endY; gy += step) {
+          const [, py] = toPx(b.x, gy);
+          ctx.beginPath(); ctx.moveTo(ox, py); ctx.lineTo(ox + w, py); ctx.stroke();
+        }
+
+        // Mirror curve arc y = f(x)
+        ctx.strokeStyle = '#0275fd';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        let started = false;
+        const xHalf = w / (2 * scale) + 0.2;
+        for (let i = 0; i <= 120; i++) {
+          const wx = b.x - xHalf + (2 * xHalf * i) / 120;
+          const wy = cfg.f(wx);
+          if (!Number.isFinite(wy) || Math.abs(wy - b.y) > 8) {
+            started = false;
+            continue;
+          }
+          const [px, py] = toPx(wx, wy);
+          if (!started) {
+            ctx.moveTo(px, py);
+            started = true;
+          } else {
+            ctx.lineTo(px, py);
+          }
+        }
+        ctx.stroke();
+
+        // Tangent line (amber)
+        const tLen = Math.hypot(1, b.slope);
+        const tx = 1 / tLen;
+        const ty = b.slope / tLen;
+        const [t1x, t1y] = toPx(b.x - tx * 2.5, b.y - ty * 2.5);
+        const [t2x, t2y] = toPx(b.x + tx * 2.5, b.y + ty * 2.5);
+        ctx.strokeStyle = '#d97706';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(t1x, t1y);
+        ctx.lineTo(t2x, t2y);
+        ctx.stroke();
+
+        // Normal line (blue dashed)
+        const [n1x, n1y] = toPx(b.x - b.normal.x * 2.2, b.y - b.normal.y * 2.2);
+        const [n2x, n2y] = toPx(b.x + b.normal.x * 2.2, b.y + b.normal.y * 2.2);
+        ctx.strokeStyle = '#0275fd';
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        ctx.moveTo(n1x, n1y);
+        ctx.lineTo(n2x, n2y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 90-degree square marker between tangent and normal
+        const sq = 0.22;
+        // Pick tangent direction that makes positive orientation with normal
+        const [pA_x, pA_y] = toPx(b.x + tx * sq, b.y + ty * sq);
+        const [pB_x, pB_y] = toPx(b.x + tx * sq + b.normal.x * sq, b.y + ty * sq + b.normal.y * sq);
+        const [pC_x, pC_y] = toPx(b.x + b.normal.x * sq, b.y + b.normal.y * sq);
+        ctx.strokeStyle = '#222222';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.moveTo(pA_x, pA_y);
+        ctx.lineTo(pB_x, pB_y);
+        ctx.lineTo(pC_x, pC_y);
+        ctx.stroke();
+
+        // Incoming ray (crimson, arrow pointing to hit)
+        const rayLen = 1.45;
+        const [inX, inY] = toPx(b.x - b.inDir.x * rayLen, b.y - b.inDir.y * rayLen);
+        const [hitX, hitY] = toPx(b.x, b.y);
+        drawArrow(ctx, inX, inY, hitX, hitY, '#e11d48', 2.4, 0.52);
+
+        // Reflected ray (emerald on hit, crimson on miss)
+        const refColor = trace.hitTarget ? '#059669' : '#e11d48';
+        const [outX, outY] = toPx(b.x + b.outDir.x * rayLen, b.y + b.outDir.y * rayLen);
+        drawArrow(ctx, hitX, hitY, outX, outY, refColor, 2.4, 0.72);
+
+        // Angle arcs alpha_i and alpha_r relative to normal
+        const normAng = Math.atan2(-b.normal.y, b.normal.x);
+        const inBackAng = Math.atan2(-(-b.inDir.y), -b.inDir.x);
+        const outAng = Math.atan2(-b.outDir.y, b.outDir.x);
+
+        drawAngleArc(ctx, hitX, hitY, 34, normAng, inBackAng, '#e11d48');
+        drawAngleArc(ctx, hitX, hitY, 40, normAng, outAng, refColor);
+
+        // Contact center point
+        ctx.fillStyle = '#222222';
+        ctx.beginPath();
+        ctx.arc(hitX, hitY, 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // Clean technical corner annotations
+        ctx.fillStyle = '#222222';
+        ctx.font = '600 11px "Inter", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText(`Değme (${b.x.toFixed(2)}, ${b.y.toFixed(2)})`, 10, 17);
+        ctx.fillStyle = '#d97706';
+        ctx.fillText(`Teğet mₜ = ${b.slope.toFixed(2)}`, 10, 32);
+        ctx.fillStyle = '#0275fd';
+        const mnStr = Number.isFinite(b.normalSlope) ? b.normalSlope.toFixed(2) : '∞';
+        ctx.fillText(`Normal mₙ = ${mnStr}  (90° ⊥)`, 10, 47);
+
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#222222';
+        const verifyStr = Number.isFinite(b.normalSlope)
+          ? `mₜ·mₙ = ${(b.slope * b.normalSlope).toFixed(2)} ✓`
+          : 'mₜ = 0 ⊥ Normal ✓';
+        ctx.fillText(verifyStr, w - 10, h - 10);
+        ctx.fillStyle = '#555555';
+        ctx.fillText(`αᵢ = αᵣ = ${b.alphaDeg.toFixed(1)}°`, w - 10, h - 25);
+
+        ctx.restore();
+      }
+
+      function drawAngleArc(ctx, cx, cy, r, a1, a2, color) {
+        let diff = a2 - a1;
+        while (diff > Math.PI) diff -= 2 * Math.PI;
+        while (diff < -Math.PI) diff += 2 * Math.PI;
+        if (Math.abs(diff) < 0.02) return;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, a1, a1 + diff, diff < 0);
+        ctx.stroke();
+      }
+
+      function drawArrow(ctx, x1, y1, x2, y2, color, lw, arrowAtFrac) {
+        ctx.strokeStyle = color;
+        ctx.fillStyle = color;
+        ctx.lineWidth = lw;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+
+        const ax = x1 + (x2 - x1) * arrowAtFrac;
+        const ay = y1 + (y2 - y1) * arrowAtFrac;
+        const ang = Math.atan2(y2 - y1, x2 - x1);
+        const size = 7;
+        ctx.beginPath();
+        ctx.moveTo(ax, ay);
+        ctx.lineTo(ax - size * Math.cos(ang - 0.45), ay - size * Math.sin(ang - 0.45));
+        ctx.lineTo(ax - size * Math.cos(ang + 0.45), ay - size * Math.sin(ang + 0.45));
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      function drawLowerExtremum(ox, oy, w, h, cfg, trace, ext) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(ox, oy, w, h);
+        ctx.clip();
+
+        if (cfg.hidePreview || !ext) {
+          ctx.fillStyle = '#fafafa';
+          ctx.fillRect(ox, oy, w, h);
+          ctx.fillStyle = '#555555';
+          ctx.font = '500 12px "Inter", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText("Test Et sonrası L'(x) = 0 ekstremum eğrisi çizilir", w / 2, oy + h / 2);
+          ctx.restore();
+          return;
+        }
+
+        const padL = 38;
+        const padR = 14;
+        const padT = 26;
+        const padB = 22;
+        const pw = Math.max(40, w - padL - padR);
+        const ph = Math.max(40, h - padT - padB);
+
+        const validVals = ext.samples.map((s) => s.val).filter(Number.isFinite);
+        const validDerivs = ext.samples.map((s) => s.deriv).filter(Number.isFinite);
+        if (validVals.length < 2) {
+          ctx.restore();
+          return;
+        }
+
+        let vMin = Math.min(...validVals);
+        let vMax = Math.max(...validVals);
+        if (vMax - vMin < 0.5) {
+          vMin -= 0.5;
+          vMax += 0.5;
+        } else {
+          const pad = (vMax - vMin) * 0.14;
+          vMin -= pad;
+          vMax += pad;
+        }
+
+        const xMin = cfg.xRange[0];
+        const xMax = cfg.xRange[1];
+        const toX = (x) => ox + padL + ((x - xMin) / (xMax - xMin)) * pw;
+        const toY = (v) => oy + padT + ph - ((v - vMin) / (vMax - vMin)) * ph;
+
+        // Derivative axis scaled around middle of plot
+        const dAbsMax = Math.max(1.5, ...validDerivs.map((d) => Math.min(8, Math.abs(d))));
+        const dZeroY = oy + padT + ph * 0.56;
+        const toDY = (d) => dZeroY - (Math.max(-dAbsMax, Math.min(dAbsMax, d)) / dAbsMax) * (ph * 0.36);
+
+        // Zero derivative horizontal guide
+        ctx.strokeStyle = '#e5e5e5';
+        ctx.lineWidth = 1;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(ox + padL, dZeroY);
+        ctx.lineTo(ox + padL + pw, dZeroY);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Plot border / axis
+        ctx.strokeStyle = '#dddddd';
+        ctx.beginPath();
+        ctx.moveTo(ox + padL, oy + padT);
+        ctx.lineTo(ox + padL, oy + padT + ph);
+        ctx.lineTo(ox + padL + pw, oy + padT + ph);
+        ctx.stroke();
+
+        // Derivative curve (amber dashed)
+        ctx.strokeStyle = '#d97706';
+        ctx.lineWidth = 1.4;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        let dStarted = false;
+        for (const s of ext.samples) {
+          if (!Number.isFinite(s.deriv) || Math.abs(s.deriv) > 12) {
+            dStarted = false;
+            continue;
+          }
+          const px = toX(s.x);
+          const py = toDY(s.deriv);
+          if (!dStarted) {
+            ctx.moveTo(px, py);
+            dStarted = true;
+          } else {
+            ctx.lineTo(px, py);
+          }
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Primary curve L(x) or D(x) (blue solid)
+        ctx.strokeStyle = '#0275fd';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        let vStarted = false;
+        for (const s of ext.samples) {
+          if (!Number.isFinite(s.val)) {
+            vStarted = false;
+            continue;
+          }
+          const px = toX(s.x);
+          const py = toY(s.val);
+          if (!vStarted) {
+            ctx.moveTo(px, py);
+            vStarted = true;
+          } else {
+            ctx.lineTo(px, py);
+          }
+        }
+        ctx.stroke();
+
+        // Critical points where derivative = 0
+        const fnSym = state.extremumMode === 'optic' ? 'L' : 'D';
+        for (const r of ext.roots.slice(0, 3)) {
+          const rx = toX(r.x);
+          const ry = toY(r.val);
+          ctx.strokeStyle = '#059669';
+          ctx.lineWidth = 1;
+          ctx.setLineDash([3, 3]);
+          ctx.beginPath();
+          ctx.moveTo(rx, oy + padT);
+          ctx.lineTo(rx, oy + padT + ph);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          ctx.fillStyle = '#059669';
+          ctx.beginPath();
+          ctx.arc(rx, ry, 4.2, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Root dot on derivative zero line
+          ctx.beginPath();
+          ctx.arc(rx, dZeroY, 3, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.font = '600 10.5px "Inter", sans-serif';
+          ctx.textAlign = rx > ox + w - 85 ? 'right' : 'left';
+          const lblX = rx > ox + w - 85 ? rx - 6 : rx + 6;
+          ctx.fillText(`${fnSym}'(${r.x.toFixed(2)})=0 (${r.kind})`, lblX, oy + padT + 12);
+        }
+
+        // Current hit point marker x0 on L(x) / D(x)
+        const b = trace.bounces[0];
+        if (b && b.x >= xMin && b.x <= xMax) {
+          const refVal = state.extremumMode === 'optic'
+            ? Math.hypot(b.x - cfg.source.x, b.y - cfg.source.y) + Math.hypot(b.x - cfg.target.x, b.y - cfg.target.y)
+            : Math.hypot(b.x - (state.stage === 2 ? cfg.source.x : cfg.target.x), b.y - (state.stage === 2 ? cfg.source.y : cfg.target.y));
+          if (Number.isFinite(refVal)) {
+            const hx = toX(b.x);
+            const hy = toY(refVal);
+            ctx.fillStyle = '#e11d48';
+            ctx.beginPath();
+            ctx.arc(hx, hy, 4.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+          }
+        }
+
+        // Header & Axis labels
+        ctx.fillStyle = '#222222';
+        ctx.font = '600 11px "Inter", sans-serif';
+        ctx.textAlign = 'left';
+        const title = state.extremumMode === 'optic'
+          ? 'Fermat Optik Yol L(x) = |SP| + |PT|  ve  L\'(x) = 0'
+          : (state.stage === 2 ? 'Kaynağa Mesafe D(x) = |SP(x)|  ve  D\'(x) = 0' : 'Hedefe Mesafe D(x) = |P(x)T|  ve  D\'(x) = 0');
+        ctx.fillText(title, ox + 10, oy + 15);
+
+        ctx.fillStyle = '#666666';
+        ctx.font = '500 10px "Inter", sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillText(vMax.toFixed(1), ox + padL - 5, oy + padT + 6);
+        ctx.fillText(vMin.toFixed(1), ox + padL - 5, oy + padT + ph);
+        ctx.fillStyle = '#d97706';
+        ctx.fillText("0", ox + padL - 5, dZeroY + 3);
+
+        ctx.fillStyle = '#666666';
+        ctx.textAlign = 'left';
+        ctx.fillText(`x=${xMin}`, ox + padL, oy + h - 6);
+        ctx.textAlign = 'right';
+        ctx.fillText(`x=${xMax}`, ox + padL + pw, oy + h - 6);
+
+        ctx.restore();
+      }
+
+      return { draw };
+    })();
+
+    /* ============================================================
+       6. UI WIRING & SIMULATION UPDATE LOOP
+       ============================================================ */
+    const dom = {
+      tabs: document.querySelectorAll('.stage-tab'),
+      statusBadge: document.getElementById('statusBadge'),
+      statusText: document.getElementById('statusText'),
+      sceneOverlay: document.getElementById('sceneOverlayLabel'),
+      btnFrontView: document.getElementById('btnFrontView'),
+      btnResetCamera: document.getElementById('btnResetCamera'),
+      modeOpticPath: document.getElementById('modeOpticPath'),
+      modeMinDist: document.getElementById('modeMinDist'),
+      valX0: document.getElementById('valX0'),
+      valMt: document.getElementById('valMt'),
+      valMn: document.getElementById('valMn'),
+      valProd: document.getElementById('valProd'),
+      valAngle: document.getElementById('valAngle'),
+      bounceStrip: document.getElementById('bounceStrip'),
+      controlsTitle: document.getElementById('controlsTitle'),
+      controlsHint: document.getElementById('controlsHint'),
+      panel1: document.getElementById('panelStage1'),
+      panel2: document.getElementById('panelStage2'),
+      panel3: document.getElementById('panelStage3'),
+      // Stage 1
+      s1EqText: document.getElementById('s1EqText'),
+      s1DerivText: document.getElementById('s1DerivText'),
+      s1FocusText: document.getElementById('s1FocusText'),
+      s1SliderA: document.getElementById('s1SliderA'),
+      s1SliderC: document.getElementById('s1SliderC'),
+      s1SliderTheta: document.getElementById('s1SliderTheta'),
+      lblS1A: document.getElementById('lblS1A'),
+      lblS1C: document.getElementById('lblS1C'),
+      lblS1Theta: document.getElementById('lblS1Theta'),
+      s1ShowFocus: document.getElementById('s1ShowFocus'),
+      btnVerticalFocus: document.getElementById('btnVerticalFocus'),
+      btnFocusToTarget: document.getElementById('btnFocusToTarget'),
+      // Stage 2
+      s2InputMt: document.getElementById('s2InputMt'),
+      s2InputA: document.getElementById('s2InputA'),
+      s2Feedback: document.getElementById('s2Feedback'),
+      // Stage 3
+      s3InputEq: document.getElementById('s3InputEq'),
+      s3SliderTheta: document.getElementById('s3SliderTheta'),
+      lblS3Theta: document.getElementById('lblS3Theta'),
+      s3Feedback: document.getElementById('s3Feedback'),
+      s3Presets: document.querySelectorAll('.s3-preset'),
+      // Footer actions
+      btnPrimary: document.getElementById('btnActionPrimary'),
+      btnReset: document.getElementById('btnActionReset')
+    };
+
+    function updateSimulation(triggerPulse = false) {
+      const cfg = getStageConfig();
+      const trace = traceOpticalSystem(cfg);
+      state.lastTrace = trace;
+      state.activeBounceIdx = Math.min(state.activeBounceIdx, Math.max(0, trace.bounces.length - 1));
+
+      if (!cfg.hidePreview) {
+        state.lastExtremum = computeExtremumSeries({
+          f: cfg.f,
+          source: cfg.source,
+          target: cfg.target,
+          mode: state.extremumMode,
+          xMin: cfg.xRange[0],
+          xMax: cfg.xRange[1]
+        });
+      } else {
+        state.lastExtremum = null;
+      }
+
+      if (triggerPulse) {
+        state.pulseProgress = 0.02;
+        state.pulseAnimating = true;
+      } else if (!state.pulseAnimating) {
+        state.pulseProgress = 1.0;
+      }
+
+      updateTelemetryUI(cfg, trace);
+      Lab3D.syncScene(cfg, trace);
+      Microscope2D.draw();
+    }
+
+    function updateTelemetryUI(cfg, trace) {
+      // Top overlay label
+      if (state.stage === 1) {
+        const { a, c } = state.s1;
+        const sign = c >= 0 ? '+' : '-';
+        dom.sceneOverlay.textContent = `f(x) = ${a.toFixed(2)}x² ${sign} ${Math.abs(c).toFixed(1)} · S(-4, 6) → T(5, 4)`;
+        dom.s1EqText.textContent = `f(x) = ${a.toFixed(3).replace(/0$/, '')}x² ${sign} ${Math.abs(c).toFixed(1)}`;
+        dom.s1DerivText.textContent = `f'(x) = ${(2 * a).toFixed(3).replace(/0$/, '')}x`;
+        const fy = c + 1 / (4 * a);
+        dom.s1FocusText.textContent = `Odak F(0, ${fy.toFixed(2)}) · p = ${(1 / (4 * a)).toFixed(2)}`;
+      } else if (state.stage === 2) {
+        const aShow = state.s2.tested ? state.s2.testedA.toFixed(2) : 'a';
+        dom.sceneOverlay.textContent = `f(x) = ${aShow}(x - 4)² + 1 · S(2, 6) → T(6, 2)`;
+      } else {
+        dom.sceneOverlay.textContent = `f(x) = ${state.s3.eqStr} · Sekmeler: ${trace.bounces.length}/3`;
+      }
+
+      // Status badge
+      if (cfg.hidePreview) {
+        dom.statusBadge.dataset.state = 'ready';
+        dom.statusText.textContent = 'Hazır';
+      } else if (trace.hitTarget && (state.stage !== 2 || state.s2.passed)) {
+        dom.statusBadge.dataset.state = 'hit';
+        dom.statusText.textContent = 'Hedef Aydınlandı';
+      } else {
+        dom.statusBadge.dataset.state = 'miss';
+        dom.statusText.textContent = 'Iskaladı';
+      }
+
+      // Bounce selector buttons
+      if (!cfg.hidePreview && trace.bounces.length > 1) {
+        dom.bounceStrip.classList.add('is-visible');
+        dom.bounceStrip.innerHTML = '';
+        trace.bounces.forEach((b, idx) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'bounce-btn' + (idx === state.activeBounceIdx ? ' is-active' : '');
+          btn.textContent = `Sekme ${idx + 1}`;
+          btn.addEventListener('click', () => {
+            state.activeBounceIdx = idx;
+            updateTelemetryUI(cfg, trace);
+            Microscope2D.draw();
+          });
+          dom.bounceStrip.appendChild(btn);
+        });
+      } else {
+        dom.bounceStrip.classList.remove('is-visible');
+        dom.bounceStrip.innerHTML = '';
+      }
+
+      // Telemetry readout
+      const b = trace.bounces[state.activeBounceIdx];
+      if (cfg.hidePreview || !b) {
+        dom.valX0.textContent = cfg.hidePreview ? 'Gizli' : '—';
+        dom.valMt.textContent = cfg.hidePreview ? 'Gizli' : '—';
+        dom.valMn.textContent = cfg.hidePreview ? 'Gizli' : '—';
+        dom.valProd.textContent = cfg.hidePreview ? '—' : '—';
+        dom.valAngle.textContent = cfg.hidePreview ? '—' : '—';
+      } else {
+        dom.valX0.textContent = b.x.toFixed(2);
+        dom.valMt.textContent = b.slope.toFixed(2);
+        dom.valMn.textContent = Number.isFinite(b.normalSlope) ? b.normalSlope.toFixed(2) : '∞';
+        dom.valProd.textContent = Number.isFinite(b.normalSlope) ? (b.slope * b.normalSlope).toFixed(2) : '⊥ 90°';
+        const missStr = trace.hitTarget ? '0.00' : trace.minTargetDist.toFixed(2);
+        dom.valAngle.textContent = `${b.alphaDeg.toFixed(1)}° / ${missStr}`;
+      }
+    }
+
+    function setStage(stageNum) {
+      state.stage = stageNum;
+      state.activeBounceIdx = 0;
+      state.pulseAnimating = false;
+      state.pulseProgress = 1.0;
+
+      dom.tabs.forEach((t) => {
+        t.classList.toggle('is-active', Number(t.dataset.stage) === stageNum);
+      });
+      dom.panel1.classList.toggle('is-active', stageNum === 1);
+      dom.panel2.classList.toggle('is-active', stageNum === 2);
+      dom.panel3.classList.toggle('is-active', stageNum === 3);
+
+      if (stageNum === 1) {
+        dom.controlsTitle.textContent = '1 · Parabolik Ayna Keşfi';
+        dom.controlsHint.textContent = "mₜ = f'(x₀) · mₜ·mₙ = -1";
+        dom.btnPrimary.textContent = 'Lazeri Ateşle';
+      } else if (stageNum === 2) {
+        dom.controlsTitle.textContent = '2 · AYT Türev Sınavı';
+        dom.controlsHint.textContent = 'Önizleme Gizli';
+        dom.btnPrimary.textContent = 'Test Et';
+      } else {
+        dom.controlsTitle.textContent = '3 · Denklem Laboratuvarı';
+        dom.controlsHint.textContent = 'Maks 3 Sekme';
+        dom.btnPrimary.textContent = 'Lazeri Ateşle';
+      }
+
+      updateSimulation(false);
+    }
+
+    // Stage 1 Listeners
+    function syncS1Sliders() {
+      dom.s1SliderA.value = state.s1.a;
+      dom.s1SliderC.value = state.s1.c;
+      dom.s1SliderTheta.value = state.s1.theta;
+      dom.lblS1A.textContent = state.s1.a.toFixed(3).replace(/0$/, '');
+      dom.lblS1C.textContent = state.s1.c.toFixed(1);
+      dom.lblS1Theta.textContent = `${state.s1.theta.toFixed(1)}°`;
+      dom.s1ShowFocus.checked = state.s1.showFocus;
+    }
+
+    dom.s1SliderA.addEventListener('input', (e) => {
+      state.s1.a = parseFloat(e.target.value);
+      syncS1Sliders();
+      updateSimulation(false);
+    });
+    dom.s1SliderC.addEventListener('input', (e) => {
+      state.s1.c = parseFloat(e.target.value);
+      syncS1Sliders();
+      updateSimulation(false);
+    });
+    dom.s1SliderTheta.addEventListener('input', (e) => {
+      state.s1.theta = parseFloat(e.target.value);
+      syncS1Sliders();
+      updateSimulation(false);
+    });
+    dom.s1ShowFocus.addEventListener('change', (e) => {
+      state.s1.showFocus = e.target.checked;
+      updateSimulation(false);
+    });
+    dom.btnVerticalFocus.addEventListener('click', () => {
+      state.s1.theta = -90.0;
+      syncS1Sliders();
+      updateSimulation(true);
+    });
+    dom.btnFocusToTarget.addEventListener('click', () => {
+      // f(x) = 0.075x^2 - 2.0 -> F = (0, 1.33), (-4, -0.80) -> hits (5, 4.000) through Focus!
+      state.s1.a = 0.075;
+      state.s1.c = -2.0;
+      state.s1.theta = -90.0;
+      state.s1.showFocus = true;
+      syncS1Sliders();
+      updateSimulation(true);
+    });
+
+    // Stage 2 Listeners
+    function resetS2PreviewOnEdit() {
+      if (state.s2.tested) {
+        state.s2.tested = false;
+        state.s2.passed = false;
+        dom.s2Feedback.className = 'feedback-line';
+        dom.s2Feedback.textContent = "Değer değiştirildi. Sonucu görmek için Test Et'e bas.";
+        updateSimulation(false);
+      }
+    }
+    dom.s2InputMt.addEventListener('input', (e) => {
+      state.s2.mtInput = e.target.value;
+      resetS2PreviewOnEdit();
+    });
+    dom.s2InputA.addEventListener('input', (e) => {
+      state.s2.aInput = e.target.value;
+      resetS2PreviewOnEdit();
+    });
+
+    function runStage2Test() {
+      const mtVal = parseFloat(dom.s2InputMt.value);
+      const aVal = parseFloat(dom.s2InputA.value);
+
+      if (!Number.isFinite(mtVal) || !Number.isFinite(aVal) || aVal <= 0) {
+        dom.s2Feedback.className = 'feedback-line is-err';
+        dom.s2Feedback.textContent = 'Geçerli bir mₜ değeri ve pozitif bir a katsayısı girin.';
+        return;
+      }
+
+      state.s2.tested = true;
+      state.s2.testedA = aVal;
+      state.s2.testedMt = mtVal;
+
+      const cfg = getStageConfig();
+      const trace = traceOpticalSystem(cfg);
+      const mtOk = Math.abs(mtVal - (-1)) <= 0.02;
+      const aOk = Math.abs(aVal - 0.25) <= 0.005;
+      state.s2.passed = trace.hitTarget && mtOk && aOk;
+
+      dom.s2Feedback.className = 'feedback-line ' + (state.s2.passed ? 'is-ok' : 'is-err');
+      if (state.s2.passed) {
+        dom.s2Feedback.textContent =
+          "Doğru! x₀ = 2 için f(2) = 2, f'(2) = -4a = -1 ⇒ a = 0.25. Işın (2,2)'den tam yatay yansıyıp (6,2)'yi vurdu ve D'(0) = 0 minimumu doğrulandı.";
+      } else if (trace.hitTarget && !mtOk) {
+        dom.s2Feedback.textContent =
+          `Işın a = ${aVal} ile (6,2)'ye ulaştı ancak mₜ = ${mtVal} hatalı. Yatay yansıma (45°) için f'(2) = -1 olmalıdır.`;
+      } else {
+        const slopeActual = -4 * aVal;
+        dom.s2Feedback.textContent =
+          `Iskaladı! a = ${aVal} için f'(2) = ${slopeActual.toFixed(2)} oluştu (hedef sapma δ = ${trace.minTargetDist.toFixed(2)} br). Yatay yansıma için f'(2) = -1 olmalı.`;
+      }
+
+      updateSimulation(true);
+    }
+
+    // Stage 3 Listeners
+    function applyStage3Equation(eqStr) {
+      state.s3.eqStr = eqStr;
+      state.s3.compiled = MathParser.compile(eqStr);
+      if (state.s3.compiled.ok) {
+        dom.s3Feedback.className = 'feedback-line num';
+        dom.s3Feedback.textContent = 'Güvenli ayrıştırıcı etkin · Çoklu sekme sınırı: 3 sekme';
+      } else {
+        dom.s3Feedback.className = 'feedback-line is-err';
+        dom.s3Feedback.textContent = `Denklem hatası: ${state.s3.compiled.error}`;
+      }
+      updateSimulation(false);
+    }
+
+    dom.s3InputEq.addEventListener('input', (e) => {
+      applyStage3Equation(e.target.value);
+    });
+    dom.s3SliderTheta.addEventListener('input', (e) => {
+      state.s3.theta = parseFloat(e.target.value);
+      dom.lblS3Theta.textContent = `${state.s3.theta.toFixed(1)}°`;
+      updateSimulation(false);
+    });
+    dom.s3Presets.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const eq = btn.dataset.eq;
+        const th = parseFloat(btn.dataset.theta);
+        dom.s3InputEq.value = eq;
+        state.s3.theta = th;
+        dom.s3SliderTheta.value = th;
+        dom.lblS3Theta.textContent = `${th.toFixed(1)}°`;
+        applyStage3Equation(eq);
+        updateSimulation(true);
+      });
+    });
+
+    // Top & Footer Actions
+    dom.tabs.forEach((tab) => {
+      tab.addEventListener('click', () => setStage(Number(tab.dataset.stage)));
+    });
+    dom.btnFrontView.addEventListener('click', () => Lab3D.setCameraView('front'));
+    dom.btnResetCamera.addEventListener('click', () => Lab3D.setCameraView('3d'));
+
+    dom.modeOpticPath.addEventListener('click', () => {
+      state.extremumMode = 'optic';
+      dom.modeOpticPath.classList.add('is-active');
+      dom.modeMinDist.classList.remove('is-active');
+      updateSimulation(false);
+    });
+    dom.modeMinDist.addEventListener('click', () => {
+      state.extremumMode = 'dist';
+      dom.modeMinDist.classList.add('is-active');
+      dom.modeOpticPath.classList.remove('is-active');
+      updateSimulation(false);
+    });
+
+    dom.btnPrimary.addEventListener('click', () => {
+      if (state.stage === 2) {
+        runStage2Test();
+      } else {
+        updateSimulation(true);
+      }
+    });
+
+    dom.btnReset.addEventListener('click', () => {
+      if (state.stage === 1) {
+        state.s1 = { a: 0.20, c: 0.0, theta: -65.0, showFocus: true };
+        syncS1Sliders();
+      } else if (state.stage === 2) {
+        state.s2.aInput = '';
+        state.s2.mtInput = '';
+        state.s2.tested = false;
+        state.s2.passed = false;
+        dom.s2InputA.value = '';
+        dom.s2InputMt.value = '';
+        dom.s2Feedback.className = 'feedback-line';
+        dom.s2Feedback.textContent = "Yansıma önizlemesi gizli. Önce mₜ = f'(2) ve a değerlerini girip Test Et'e bas.";
+      } else {
+        state.s3.eqStr = '0.2*x^2 - 1';
+        state.s3.theta = -55.0;
+        dom.s3InputEq.value = state.s3.eqStr;
+        dom.s3SliderTheta.value = state.s3.theta;
+        dom.lblS3Theta.textContent = '-55.0°';
+        applyStage3Equation(state.s3.eqStr);
+      }
+      updateSimulation(false);
+    });
+
+    // Animation loop
+    let lastTime = performance.now();
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      if (state.pulseAnimating) {
+        state.pulseProgress = Math.min(1.0, state.pulseProgress + dt * 2.2);
+        const cfg = getStageConfig();
+        Lab3D.syncScene(cfg, state.lastTrace, false);
+        if (state.pulseProgress >= 1.0) {
+          state.pulseAnimating = false;
+          updateTelemetryUI(cfg, state.lastTrace);
+        }
+      }
+
+      const cfg = getStageConfig();
+      const lit = !cfg.hidePreview && state.lastTrace && state.lastTrace.hitTarget &&
+        state.pulseProgress >= 0.96 && (state.stage !== 2 || state.s2.passed);
+      Lab3D.renderTick(dt, lit);
+    }
+
+    // Boot
+    Lab3D.init();
+    syncS1Sliders();
+    setStage(1);
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
