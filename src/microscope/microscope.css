@@ -1,0 +1,105 @@
+.four-step-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--color-edge);
+  background: var(--color-canvas);
+  flex-shrink: 0;
+}
+
+.four-step-item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 36px;
+  padding: 4px 8px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-edge);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  transition: background-color var(--transition-btn), border-color var(--transition-btn), color var(--transition-btn);
+}
+
+.four-step-item.is-pass {
+  background: rgba(16, 185, 129, 0.1);
+  border-color: rgba(16, 185, 129, 0.45);
+  color: #065f46;
+}
+
+.four-step-item.is-fail {
+  background: rgba(239, 68, 68, 0.1);
+  border-color: rgba(239, 68, 68, 0.45);
+  color: #991b1b;
+}
+
+.four-step-item.is-hidden {
+  background: var(--color-air);
+  border-color: rgba(40, 181, 246, 0.35);
+  color: var(--color-muted);
+}
+
+.four-step-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.four-step-item.is-pass .four-step-icon {
+  background: var(--color-success);
+  color: var(--color-canvas);
+}
+
+.four-step-item.is-fail .four-step-icon {
+  background: var(--color-danger);
+  color: var(--color-canvas);
+}
+
+.four-step-item.is-hidden .four-step-icon {
+  background: var(--color-ink);
+  color: var(--color-canvas);
+}
+
+.four-step-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.four-step-arrow {
+  color: var(--color-subdued);
+  font-size: 13px;
+  flex-shrink: 0;
+  user-select: none;
+}
+
+.microscope-panel {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 300px;
+}
+
+.microscope-canvas-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 240px;
+  background: var(--color-canvas);
+}
+
+.microscope-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}

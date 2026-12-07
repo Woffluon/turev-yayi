@@ -1,0 +1,48 @@
+{
+  "vehicle": {
+    "path": "/models/vehicle.glb",
+    "available": true,
+    "scale": 1.0,
+    "license": "CC0-1.0",
+    "author": "Grab3D (Cozy Trains & Railway Kit)",
+    "sourceUrl": "https://grab3d.com/models/vehicles/high-speed-train/",
+    "downloadUrl": "https://grab3d.com/dl/high-speed-train/high-speed-train-light.glb",
+    "bytes": 961056,
+    "triangles": 16859,
+    "dimensionsMeters": {
+      "x": 3.008,
+      "y": 4.389,
+      "z": 19.997
+    }
+  },
+  "station": {
+    "path": "/models/station.glb",
+    "available": true,
+    "scale": 1.0,
+    "license": "CC0-1.0",
+    "author": "Grab3D (Cozy Trains & Railway Kit)",
+    "sourceUrl": "https://grab3d.com/models/buildings/railway-platform/",
+    "downloadUrl": "https://grab3d.com/dl/railway-platform/railway-platform.glb",
+    "bytes": 2473252,
+    "triangles": 4504,
+    "dimensionsMeters": {
+      "x": 4.0,
+      "y": 5.105,
+      "z": 12.0
+    }
+  },
+  "hdri": {
+    "path": "/hdri/studio_light_1k.hdr",
+    "available": true,
+    "license": "CC0",
+    "author": "Sergej Majboroda",
+    "sourceUrl": "https://polyhaven.com/a/studio_small_09",
+    "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/studio_small_09_1k.hdr",
+    "bytes": 1615248,
+    "resolution": "1024x512"
+  },
+  "totals": {
+    "bytes": 5049556,
+    "triangles": 21363
+  }
+}

@@ -1,4 +1,30 @@
+# Bağımlılıklar
+node_modules/
+
+# Derleme çıktıları
+dist/
+dist-ssr/
+
+# Test ve Playwright çıktıları
+coverage/
+playwright-report/
+test-results/
+blob-report/
+playwright/.cache/
+
+# Dağıtım ve yerel analiz araçları
 .vercel/
 .codegraph/
+
+# Ortam değişkenleri ve yerel dosyalar
+.env
+.env.*
+*.local
+*.log
+npm-debug.log*
+
+# IDE ve işletim sistemi kalıntıları
+.vscode/
+.idea/
 .DS_Store
 Thumbs.db

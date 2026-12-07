@@ -1,0 +1,105 @@
+/* OpenAI — intelligence in living color design tokens */
+:root {
+  /* Accent colors */
+  --color-headline-accent: #28b5f6;
+  --color-air: #f3f9fe;
+
+  /* Neutral colors */
+  --color-ink: #000000;
+  --color-muted: #666666;
+  --color-subdued: #8f8f8f;
+  --color-edge: rgba(0, 0, 0, 0.12);
+  --color-band-edge: rgba(0, 0, 0, 0.08);
+  --color-wash: rgba(0, 0, 0, 0.04);
+  --color-wash-hover: rgba(0, 0, 0, 0.12);
+  --color-locale: #f1f1f1;
+  --color-photo-backing: #ece7df;
+  --color-canvas: #ffffff;
+  --color-canvas-nav: rgba(255, 255, 255, 0.85);
+  --color-focus-ring: rgba(0, 0, 0, 0.44);
+
+  /* Semantic & 3D/2D mathematical visualization tokens */
+  --color-success: #10b981;
+  --color-danger: #ef4444;
+  --color-warning: #f97316;
+  --surface-blue-atmosphere: linear-gradient(
+    180deg,
+    var(--color-air) 0%,
+    var(--color-canvas) 100%
+  );
+  --surface-blue-band: linear-gradient(
+    rgba(227, 227, 227, 0) 0%,
+    rgba(193, 227, 252, 0.2) 100%
+  );
+
+  /* Typography */
+  --font-sans: "OpenAI Sans", "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --text-heading-lg: 48px;
+  --lh-heading-lg: 1.16;
+  --track-heading-lg: -0.03em;
+
+  --text-heading: 30px;
+  --lh-heading: 1.32;
+  --track-heading: -0.01em;
+
+  --text-section-label: 22px;
+  --lh-section-label: 1.26;
+  --track-section-label: -0.01em;
+
+  --text-card-title: 18px;
+  --lh-card-title: 1.32;
+  --track-card-title: -0.01em;
+
+  --text-body: 17px;
+  --lh-body: 1.647;
+  --track-body: -0.01em;
+
+  --text-body-sm: 14px;
+  --lh-body-sm: 1.64;
+  --track-body-sm: -0.01em;
+
+  --text-meta: 14px;
+  --lh-meta: 1.4;
+
+  --text-action: 14px;
+  --lh-action: 1;
+
+  --text-nav: 13px;
+  --lh-nav: 1.514;
+
+  /* Spacing scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+
+  /* Corner radii */
+  --radius-input: 4px;
+  --radius-media: 6.1px;
+  --radius-lozenge: 13px;
+  --radius-proof: 20.8px;
+  --radius-composer: 24px;
+  --radius-action: 40px;
+  --radius-pill: 9999px;
+
+  /* Shadows */
+  --shadow-lozenge: 0px 10px 30px 0px rgba(0, 0, 0, 0.05);
+  --shadow-chip: 0px 4px 6px 0px rgba(0, 0, 0, 0.02), 0px 0px 2px 0px rgba(0, 0, 0, 0.05);
+
+  /* Motion */
+  --transition-btn: 0.2s cubic-bezier(0, 0, 1, 1);
+  --transition-tab: 0.3s cubic-bezier(0.6, 0, 0.4, 1);
+  --transition-media: 0.3s cubic-bezier(0, 0.56, 0.46, 1);
+
+  /* Smartboard layout sizing */
+  --header-height: 64px;
+  --touch-target-min: 44px;
+  --touch-target-comfortable: 48px;
+}

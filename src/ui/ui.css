@@ -1,0 +1,587 @@
+/* TopBar */
+.topbar-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.topbar-logo {
+  display: block;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+}
+
+.topbar-title {
+  font-family: var(--font-sans);
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  color: var(--color-ink);
+  white-space: nowrap;
+}
+
+.topbar-tabs {
+  flex-shrink: 1;
+  min-width: 0;
+}
+
+.topbar-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-shrink: 0;
+}
+
+.topbar-action-btn {
+  min-height: var(--touch-target-min);
+  padding: 0 var(--space-3);
+  white-space: nowrap;
+}
+
+/* Shared Control Card */
+.control-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  flex: 0 0 auto;
+}
+
+.ui-select,
+.ui-input {
+  min-height: var(--touch-target-min);
+  padding: 0 10px;
+  border: 1px solid var(--color-edge);
+  border-radius: var(--radius-input);
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-size: var(--text-body-sm);
+  font-weight: 500;
+  transition: border-color var(--transition-btn), background-color var(--transition-btn);
+}
+
+.ui-select:focus,
+.ui-input:focus {
+  border-color: var(--color-headline-accent);
+  outline: none;
+}
+
+.ui-input:disabled {
+  background: var(--color-wash);
+  color: var(--color-subdued);
+  cursor: not-allowed;
+}
+
+.ui-error-line {
+  font-size: 13px;
+  font-weight: 500;
+  color: #b91c1c;
+  background: rgba(239, 68, 68, 0.08);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  border-radius: var(--radius-input);
+  padding: 4px 10px;
+  line-height: 1.35;
+}
+
+/* KaTeX Formula Display (>= 18px high contrast) */
+.formula-display {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 58px;
+  padding: 6px 10px;
+  border: 1px solid var(--color-band-edge);
+  border-radius: var(--radius-media);
+  background: var(--color-air);
+  color: var(--color-ink);
+  font-size: 18px;
+  line-height: 1.25;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.formula-display.is-compact {
+  min-height: 50px;
+  padding: 4px 8px;
+  font-size: 18px;
+}
+
+.formula-display .katex {
+  font-size: 18px;
+  color: var(--color-ink);
+}
+
+/* Action Row & Switches */
+.control-action-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.primary-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.predict-actions-full {
+  width: 100%;
+  justify-content: flex-end;
+}
+
+.predict-actions-full .btn-primary {
+  flex: 1 1 auto;
+}
+
+.btn-chip.is-active {
+  background: var(--color-ink);
+  color: var(--color-canvas);
+  border-color: var(--color-ink);
+}
+
+.btn-chip.is-active:hover:not(:disabled) {
+  background: rgba(0, 0, 0, 0.84);
+}
+
+.snap-toggle {
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.switch-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--color-subdued);
+  flex-shrink: 0;
+}
+
+.snap-toggle.is-active .switch-dot {
+  background: var(--color-headline-accent);
+}
+
+/* Explore Panel */
+.preset-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.preset-category-select {
+  flex: 0 0 124px;
+  min-width: 0;
+}
+
+.preset-item-select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.preset-nav-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.preset-step-btn {
+  min-width: var(--touch-target-min);
+  min-height: var(--touch-target-min);
+  padding: 0;
+  font-size: 18px;
+}
+
+.slider-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
+}
+
+.slider-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.slider-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--color-muted);
+}
+
+.slider-header strong {
+  color: var(--color-ink);
+  font-size: 13px;
+}
+
+.ui-range {
+  width: 100%;
+  height: 28px;
+  margin: 0;
+  accent-color: var(--color-ink);
+  cursor: pointer;
+}
+
+.point-zero-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.mini-pill-btn {
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--color-edge);
+  border-radius: var(--radius-pill);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--color-muted);
+  background: var(--color-canvas);
+  transition: background-color var(--transition-btn), color var(--transition-btn);
+}
+
+.mini-pill-btn.is-active {
+  background: var(--color-ink);
+  color: var(--color-canvas);
+  border-color: var(--color-ink);
+}
+
+/* AYT Panel */
+.ayt-task-tabs {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.ayt-task-pill {
+  width: 100%;
+  padding: 0 4px;
+}
+
+.ayt-prompt-box {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ayt-task-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.ayt-task-prompt {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--color-muted);
+}
+
+.ayt-param-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 8px;
+}
+
+.ayt-param-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ayt-param-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--color-muted);
+}
+
+.ayt-stepper {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  gap: 4px;
+  align-items: center;
+}
+
+.ayt-stepper-btn {
+  min-width: 44px;
+  min-height: 44px;
+  font-size: 18px;
+}
+
+.ayt-param-input {
+  text-align: center;
+  min-width: 0;
+  padding: 0 6px;
+}
+
+.ayt-feedback {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 10px;
+  border-radius: var(--radius-input);
+  border: 1px solid var(--color-edge);
+  font-size: 12.5px;
+}
+
+.ayt-feedback.is-pass {
+  background: rgba(16, 185, 129, 0.08);
+  border-color: rgba(16, 185, 129, 0.38);
+  color: #065f46;
+}
+
+.ayt-feedback.is-fail {
+  background: rgba(239, 68, 68, 0.08);
+  border-color: rgba(239, 68, 68, 0.35);
+  color: #991b1b;
+}
+
+.ayt-feedback-summary {
+  font-weight: 600;
+}
+
+.ayt-feedback-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ayt-step-badge {
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.72);
+}
+
+.ayt-hint-box {
+  padding: 6px 10px;
+  border-radius: var(--radius-input);
+  background: var(--color-air);
+  border: 1px solid rgba(40, 181, 246, 0.35);
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--color-ink);
+}
+
+/* Predict Panel */
+.predict-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.predict-preset-select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.predict-eq-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.eq-input-group {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.eq-input-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-muted);
+}
+
+.eq-input {
+  width: 100%;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: 14px;
+}
+
+.eq-input.is-focused-field {
+  border-color: var(--color-headline-accent);
+}
+
+.predict-zero-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px;
+  align-items: end;
+}
+
+.pz-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.pz-mode-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.pz-mode-btn {
+  padding: 0 10px;
+  font-size: 13px;
+}
+
+.pz-value-input {
+  width: 62px;
+  text-align: center;
+  padding: 0 6px;
+}
+
+.prediction-box {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px 8px;
+  border: 1px solid var(--color-edge);
+  border-radius: var(--radius-media);
+  background: var(--color-air);
+}
+
+.prediction-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.prediction-group {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.prediction-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-muted);
+}
+
+.prediction-btn-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.predict-choice {
+  width: 100%;
+  padding: 0 6px;
+}
+
+.predict-choice:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.prediction-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.prediction-rule-note {
+  color: #991b1b;
+}
+
+.prediction-match-badge {
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+}
+
+.prediction-match-badge.is-pass {
+  background: rgba(16, 185, 129, 0.14);
+  color: #065f46;
+}
+
+.prediction-match-badge.is-warn {
+  background: rgba(249, 115, 22, 0.14);
+  color: #9a3412;
+}
+
+.prediction-match-badge.is-fail {
+  background: rgba(239, 68, 68, 0.14);
+  color: #991b1b;
+}
+
+/* Touch Math Keypad (>= 48px keys) */
+.math-keypad {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.math-keypad-key {
+  min-width: var(--touch-target-comfortable);
+  min-height: var(--touch-target-comfortable);
+  width: 100%;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.math-keypad-backspace {
+  grid-column: span 2;
+  background: var(--color-wash);
+}
+
+/* Compact 1366x768 zero-scroll adaptation */
+@media (min-width: 1280px) and (max-height: 820px) {
+  .app-workspace {
+    padding: 8px 20px;
+    gap: 12px;
+  }
+
+  .inspector-pane {
+    gap: 8px;
+  }
+
+  .inspector-pane > .microscope-panel {
+    min-height: 205px;
+  }
+
+  .inspector-pane > .microscope-panel .microscope-canvas-wrap {
+    min-height: 150px;
+  }
+
+  .control-card {
+    gap: 6px;
+    padding: 8px 10px;
+  }
+
+  .formula-display {
+    min-height: 46px;
+    padding: 4px 8px;
+  }
+
+  .formula-display.is-compact {
+    min-height: 44px;
+  }
+
+  .slider-grid {
+    gap: 4px 10px;
+  }
+
+  .ayt-task-prompt {
+    font-size: 12.5px;
+    line-height: 1.3;
+  }
+}

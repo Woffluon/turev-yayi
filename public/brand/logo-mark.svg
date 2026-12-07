@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="32" height="32" role="img" aria-labelledby="title">
+  <title id="title">Türev Yayı</title>
+  <path fill="#000000" d="M 28 32 H 128 V 66 A 10 10 0 0 0 118 76 V 224 H 84 V 132 C 84 86 64 66 28 66 Z"/>
+  <path fill="#28b5f6" d="M 128 32 H 228 V 66 C 192 66 172 86 172 132 V 224 H 138 V 76 A 10 10 0 0 0 128 66 Z"/>
+</svg>
