@@ -2,7 +2,7 @@ import { useEffect, useImperativeHandle, useMemo, useRef, type RefObject } from 
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 
-const POOL_SIZE = 80;
+const POOL_SIZE = 96;
 
 export interface ParticleSystemHandle {
   emitBurst: (
@@ -13,16 +13,25 @@ export interface ParticleSystemHandle {
     colorHex: string,
     speed?: number
   ) => void;
+  emitPuff?: (
+    x: number,
+    y: number,
+    z: number,
+    colorHex: string,
+    count?: number
+  ) => void;
   clear: () => void;
 }
 
 export interface ParticlesProps {
   controllerRef: RefObject<ParticleSystemHandle | null>;
   lowQuality?: boolean;
+  maxParticles?: number;
 }
 
 interface ParticlePoolState {
   active: Uint8Array;
+  kind: Uint8Array; // 0 = kıvılcım/patlama, 1 = baca buhar/egzoz pufu
   pos: Float32Array;
   vel: Float32Array;
   life: Float32Array;
@@ -33,12 +42,22 @@ interface ParticlePoolState {
 /**
  * Sabit havuzlu InstancedMesh partikül sistemi; useFrame içinde yeni nesne tahsis etmez.
  */
-export function Particles({ controllerRef, lowQuality = false }: ParticlesProps) {
+export function Particles({
+  controllerRef,
+  lowQuality = false,
+  maxParticles,
+}: ParticlesProps) {
   const meshRef = useRef<THREE.InstancedMesh | null>(null);
+
+  const activeCap = Math.max(
+    1,
+    Math.min(POOL_SIZE, maxParticles ?? (lowQuality ? 24 : POOL_SIZE))
+  );
 
   const pool = useMemo<ParticlePoolState>(
     () => ({
       active: new Uint8Array(POOL_SIZE),
+      kind: new Uint8Array(POOL_SIZE),
       pos: new Float32Array(POOL_SIZE * 3),
       vel: new Float32Array(POOL_SIZE * 3),
       life: new Float32Array(POOL_SIZE),
@@ -48,15 +67,13 @@ export function Particles({ controllerRef, lowQuality = false }: ParticlesProps)
     []
   );
 
-  const geometry = useMemo(() => new THREE.OctahedronGeometry(0.055, 0), []);
+  const geometry = useMemo(() => new THREE.IcosahedronGeometry(0.056, 1), []);
   const material = useMemo(
     () =>
       new THREE.MeshStandardMaterial({
         color: '#ffffff',
-        emissive: '#f97316',
-        emissiveIntensity: 1.4,
-        roughness: 0.3,
-        metalness: 0.1,
+        roughness: 0.55,
+        metalness: 0.04,
       }),
     []
   );
@@ -83,19 +100,43 @@ export function Particles({ controllerRef, lowQuality = false }: ParticlesProps)
     };
   }, [dummy, geometry, material, tempColor]);
 
+  useEffect(() => {
+    const mesh = meshRef.current;
+    if (!mesh) return;
+
+    let clearedExcess = false;
+    dummy.scale.setScalar(0);
+    dummy.updateMatrix();
+    for (let i = activeCap; i < POOL_SIZE; i++) {
+      if (pool.active[i] !== 0) {
+        pool.active[i] = 0;
+        mesh.setMatrixAt(i, dummy.matrix);
+        clearedExcess = true;
+      }
+    }
+    if (pool.cursor >= activeCap) {
+      pool.cursor = 0;
+    }
+    if (clearedExcess) {
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+  }, [activeCap, dummy, pool]);
+
   useImperativeHandle(
     controllerRef,
     () => ({
       emitBurst(x, y, z, count, colorHex, speed = 4.2) {
         const mesh = meshRef.current;
-        const effectiveCount = lowQuality ? Math.max(4, Math.ceil(count * 0.5)) : count;
+        const scaled = lowQuality ? Math.max(4, Math.ceil(count * 0.5)) : count;
+        const effectiveCount = Math.min(activeCap, scaled);
         tempColor.set(colorHex);
 
         for (let i = 0; i < effectiveCount; i++) {
-          const idx = pool.cursor;
-          pool.cursor = (pool.cursor + 1) % POOL_SIZE;
+          const idx = pool.cursor % activeCap;
+          pool.cursor = (idx + 1) % activeCap;
 
           pool.active[idx] = 1;
+          pool.kind[idx] = 0;
           pool.life[idx] = 0;
           pool.maxLife[idx] = 0.45 + Math.random() * 0.45;
 
@@ -121,6 +162,39 @@ export function Particles({ controllerRef, lowQuality = false }: ParticlesProps)
         }
       },
 
+      emitPuff(x, y, z, colorHex, count = 1) {
+        const mesh = meshRef.current;
+        const effectiveCount = Math.min(activeCap, Math.max(1, count));
+        tempColor.set(colorHex);
+
+        for (let i = 0; i < effectiveCount; i++) {
+          const idx = pool.cursor % activeCap;
+          pool.cursor = (idx + 1) % activeCap;
+
+          pool.active[idx] = 1;
+          pool.kind[idx] = 1;
+          pool.life[idx] = 0;
+          pool.maxLife[idx] = 0.85 + Math.random() * 0.45;
+
+          const p3 = idx * 3;
+          pool.pos[p3] = x + (Math.random() - 0.5) * 0.05;
+          pool.pos[p3 + 1] = y + 0.12 + (Math.random() - 0.5) * 0.03;
+          pool.pos[p3 + 2] = z + (Math.random() - 0.5) * 0.05;
+
+          pool.vel[p3] = -0.24 + (Math.random() - 0.5) * 0.18;
+          pool.vel[p3 + 1] = 0.68 + Math.random() * 0.35;
+          pool.vel[p3 + 2] = (Math.random() - 0.5) * 0.16;
+
+          if (mesh) {
+            mesh.setColorAt(idx, tempColor);
+          }
+        }
+
+        if (mesh && mesh.instanceColor) {
+          mesh.instanceColor.needsUpdate = true;
+        }
+      },
+
       clear() {
         const mesh = meshRef.current;
         pool.active.fill(0);
@@ -133,7 +207,7 @@ export function Particles({ controllerRef, lowQuality = false }: ParticlesProps)
         mesh.instanceMatrix.needsUpdate = true;
       },
     }),
-    [dummy, lowQuality, pool, tempColor]
+    [activeCap, dummy, lowQuality, pool, tempColor]
   );
 
   useFrame((_, rawDelta) => {
@@ -143,7 +217,7 @@ export function Particles({ controllerRef, lowQuality = false }: ParticlesProps)
     const dt = Math.min(rawDelta, 0.05);
     let dirty = false;
 
-    for (let i = 0; i < POOL_SIZE; i++) {
+    for (let i = 0; i < activeCap; i++) {
       if (pool.active[i] === 0) continue;
       dirty = true;
 
@@ -158,15 +232,35 @@ export function Particles({ controllerRef, lowQuality = false }: ParticlesProps)
 
       pool.life[i] = nextLife;
       const p3 = i * 3;
-      pool.vel[p3 + 1] -= 9.8 * dt;
-      pool.pos[p3] += pool.vel[p3] * dt;
-      pool.pos[p3 + 1] += pool.vel[p3 + 1] * dt;
-      pool.pos[p3 + 2] += pool.vel[p3 + 2] * dt;
+      const progress = nextLife / pool.maxLife[i];
 
-      const t = 1 - nextLife / pool.maxLife[i];
-      dummy.position.set(pool.pos[p3], pool.pos[p3 + 1], pool.pos[p3 + 2]);
-      dummy.rotation.set(nextLife * 8, nextLife * 6, 0);
-      dummy.scale.setScalar(Math.max(0.01, t));
+      if (pool.kind[i] === 1) {
+        // Baca buharı/dumanı: yukarı doğru yavaş süzülme ve genleşme
+        pool.vel[p3] *= Math.max(0, 1 - 1.1 * dt);
+        pool.vel[p3 + 1] += 0.25 * dt;
+        pool.vel[p3 + 2] *= Math.max(0, 1 - 1.1 * dt);
+
+        pool.pos[p3] += pool.vel[p3] * dt;
+        pool.pos[p3 + 1] += pool.vel[p3 + 1] * dt;
+        pool.pos[p3 + 2] += pool.vel[p3 + 2] * dt;
+
+        const puffScale = (0.85 + progress * 1.25) * (1 - progress * 0.85);
+        dummy.position.set(pool.pos[p3], pool.pos[p3 + 1], pool.pos[p3 + 2]);
+        dummy.rotation.set(nextLife * 1.5, nextLife * 1.2, 0);
+        dummy.scale.setScalar(Math.max(0.01, puffScale));
+      } else {
+        // Kıvılcım/savrulma partikülü
+        pool.vel[p3 + 1] -= 9.8 * dt;
+        pool.pos[p3] += pool.vel[p3] * dt;
+        pool.pos[p3 + 1] += pool.vel[p3 + 1] * dt;
+        pool.pos[p3 + 2] += pool.vel[p3 + 2] * dt;
+
+        const t = 1 - progress;
+        dummy.position.set(pool.pos[p3], pool.pos[p3 + 1], pool.pos[p3 + 2]);
+        dummy.rotation.set(nextLife * 8, nextLife * 6, 0);
+        dummy.scale.setScalar(Math.max(0.01, t));
+      }
+
       dummy.updateMatrix();
       mesh.setMatrixAt(i, dummy.matrix);
     }

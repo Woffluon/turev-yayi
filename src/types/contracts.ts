@@ -95,6 +95,34 @@ export type ParseResult =
 
 export type CameraPreset = 'side' | 'iso' | 'fpv';
 
+export type TrainArchetype = 'steam_br86' | 'diesel_f4nv' | 'commuter_kiha40';
+
+export type QualityMode = 'auto' | 'faz1' | 'faz2' | 'faz3_4';
+
+export type QualityTier = 'faz1' | 'faz2' | 'faz3_4';
+
+export interface QualityProfile {
+  tier: QualityTier;
+  label: string;
+  shortLabel: string;
+  maxDpr: number;
+  antialias: boolean;
+  shadows: boolean;
+  shadowMapSize: 512 | 1024;
+  contactShadows: boolean;
+  useHdri: boolean;
+  pbrTextureSize: 0 | 128 | 256;
+  enableNormalMaps: boolean;
+  enableHeadlightCone: boolean;
+  enableWagons: boolean;
+  sleeperStep: 0 | 2 | 1;
+  sceneryDetail: 'minimal' | 'balanced' | 'rich';
+  maxParticles: number;
+  trackTubeSegmentsMax: number;
+  trackRadialSegments: number;
+  trainMeshSegments: 'low' | 'medium' | 'high';
+}
+
 export interface SceneTelemetryRef {
   phase: SimulationPhase;
   x: number;
@@ -102,6 +130,9 @@ export interface SceneTelemetryRef {
   dy: number;
   speed: number;
   slowMoProgress: number; // 0..1
+  wheelAngleRad?: number;
+  throttle?: number;
+  effectiveFps?: number;
 }
 
 export interface SceneEventCallbacks {
@@ -130,6 +161,14 @@ export interface SoundEngine {
   playKinkSpark(): void;
   playDropCrash(): void;
   playSuccessChime(): void;
+  playTrainHorn?(archetype: TrainArchetype): void;
+  updateMotionAudio?(
+    speed: number,
+    slope: number,
+    phase: SimulationPhase,
+    archetype: TrainArchetype
+  ): void;
+  stopMotionAudio?(): void;
 }
 
 export interface PresetExample {

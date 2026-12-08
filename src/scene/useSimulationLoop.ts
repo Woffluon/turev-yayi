@@ -3,11 +3,12 @@ import { useFrame } from '@react-three/fiber';
 import { soundEngine } from '../audio/synth';
 import { sceneTelemetry } from '../store/telemetry';
 import { useAppStore } from '../store/useAppStore';
-import type { LimitOutcome } from '../types/contracts';
+import type { LimitOutcome, TrainArchetype } from '../types/contracts';
 import {
   SCENE_COLORS,
   SCENE_DOMAIN,
   SLOWMO_CONFIG,
+  TRACK_TUBE_RADIUS,
   clampRenderY,
   type SceneEventCallbacks,
   type SimulationPhase,
@@ -24,8 +25,10 @@ interface SampleLookup {
 
 const BASE_SPEED = 2.6;
 const GRAVITY = -11.5;
-const SLOW_FRAME_THRESHOLD = 0.04;
-const CONSECUTIVE_SLOW_FRAMES = 6;
+const WHEEL_RADIUS = 0.085;
+const SLOW_FRAME_THRESHOLD = 0.038;
+const CONSECUTIVE_SLOW_FRAMES = 10;
+const DEGRADE_COOLDOWN_SEC = 2.5;
 
 function outcomeToSlope(outcome: LimitOutcome): number {
   if (outcome.kind === 'finite') return outcome.value;
@@ -37,6 +40,33 @@ function outcomeToY(outcome: LimitOutcome, fallback = 0): number {
   if (outcome.kind === 'finite') return outcome.value;
   if (outcome.kind === 'infinite') return outcome.sign * SCENE_DOMAIN.yRenderLimit;
   return fallback;
+}
+
+function computeThrottle(speed: number, slope: number, phase: SimulationPhase): number {
+  if (phase === 'idle' || phase === 'finished' || phase === 'crashed') return 0;
+  const speedRatio = Math.max(0, Math.min(1, speed / BASE_SPEED));
+  const safeSlope = Number.isFinite(slope) ? Math.max(-3, Math.min(3, slope)) : 0;
+  const slopeLoad = safeSlope * 0.14;
+  const base = phase === 'slowmo_kink' ? 0.24 * speedRatio : 0.48 * speedRatio + slopeLoad;
+  return Math.max(0, Math.min(1, base));
+}
+
+function emitSmokePuff(
+  controller: ParticleSystemHandle | null,
+  archetype: TrainArchetype,
+  x: number,
+  y: number,
+  dy: number
+): void {
+  if (!controller?.emitPuff) return;
+  if (archetype === 'commuter_kiha40') return;
+
+  const safeDy = Number.isFinite(dy) ? Math.max(-3.2, Math.min(3.2, dy)) : 0;
+  const pitch = Math.atan2(safeDy, 1);
+  const chimneyX = x + Math.cos(pitch) * 0.22 - Math.sin(pitch) * 0.34;
+  const chimneyY = clampRenderY(y) + TRACK_TUBE_RADIUS + Math.sin(pitch) * 0.22 + Math.cos(pitch) * 0.34;
+  const colorHex = archetype === 'steam_br86' ? '#e2e8f0' : '#475569';
+  controller.emitPuff(chimneyX, chimneyY, 0, colorHex, 1);
 }
 
 function interpolateSamples(samples: readonly TrackSample[], x: number): SampleLookup {
@@ -128,7 +158,7 @@ function hasAnyValidSample(samples: readonly TrackSample[]): boolean {
 export interface UseSimulationLoopOptions {
   callbacks?: Partial<SceneEventCallbacks>;
   particleControllerRef: RefObject<ParticleSystemHandle | null>;
-  onDegradeQuality: () => void;
+  onDegradeQuality?: () => void;
 }
 
 export function useSimulationLoop({
@@ -140,6 +170,9 @@ export function useSimulationLoop({
   const simulationPhase = useAppStore((s) => s.simulationPhase);
   const simulationRunId = useAppStore((s) => s.simulationRunId);
   const setSimulationPhase = useAppStore((s) => s.setSimulationPhase);
+  const trainArchetype = useAppStore((s) => s.trainArchetype);
+  const qualityMode = useAppStore((s) => s.qualityMode);
+  const degradeEffectiveTier = useAppStore((s) => s.degradeEffectiveTier);
 
   const internalRef = useRef({
     vx: 0,
@@ -149,9 +182,16 @@ export function useSimulationLoop({
     slowMoTriggered: false,
     leftHasTrack: true,
     slowFrames: 0,
-    degraded: false,
+    degradeCooldown: 0,
+    smokeTimer: 0,
     lastRunId: -1,
   });
+
+  useEffect(() => {
+    return () => {
+      soundEngine.stopMotionAudio?.();
+    };
+  }, []);
 
   useEffect(() => {
     const state = internalRef.current;
@@ -162,7 +202,9 @@ export function useSimulationLoop({
       state.vy = 0;
       state.slowMoTimer = 0;
       state.slowMoTriggered = false;
+      state.smokeTimer = 0;
       particleControllerRef.current?.clear();
+      soundEngine.stopMotionAudio?.();
       const startSample = interpolateSamples(analysis.leftSamples, SCENE_DOMAIN.xMin);
       const startY = startSample.valid ? startSample.y : 0;
       const startDy = startSample.valid && Number.isFinite(startSample.dy) ? startSample.dy : 0;
@@ -172,6 +214,10 @@ export function useSimulationLoop({
       sceneTelemetry.dy = startDy;
       sceneTelemetry.speed = 0;
       sceneTelemetry.slowMoProgress = 0;
+      sceneTelemetry.wheelAngleRad = 0;
+      sceneTelemetry.throttle = 0;
+    } else if (simulationPhase === 'finished' || simulationPhase === 'crashed') {
+      soundEngine.stopMotionAudio?.();
     }
   }, [analysis, particleControllerRef, simulationPhase]);
 
@@ -183,6 +229,7 @@ export function useSimulationLoop({
       state.vy = 0;
       state.slowMoTimer = 0;
       state.slowMoTriggered = false;
+      state.smokeTimer = 0;
       state.leftHasTrack = hasAnyValidSample(analysis.leftSamples);
       particleControllerRef.current?.clear();
       const startSample = interpolateSamples(analysis.leftSamples, SCENE_DOMAIN.xMin);
@@ -194,27 +241,51 @@ export function useSimulationLoop({
       sceneTelemetry.dy = startDy;
       sceneTelemetry.speed = BASE_SPEED;
       sceneTelemetry.slowMoProgress = 0;
+      sceneTelemetry.wheelAngleRad = 0;
+      sceneTelemetry.throttle = computeThrottle(BASE_SPEED, startDy, 'running');
+      soundEngine.playTrainHorn?.(trainArchetype);
       callbacks?.onPhaseChange?.('running');
     }
-  }, [analysis.leftSamples, callbacks, particleControllerRef, simulationPhase, simulationRunId]);
+  }, [
+    analysis.leftSamples,
+    callbacks,
+    particleControllerRef,
+    simulationPhase,
+    simulationRunId,
+    trainArchetype,
+  ]);
 
   useFrame((_, rawDelta) => {
     const state = internalRef.current;
 
-    if (!state.degraded) {
+    // React state güncellemeden yumuşak EMA FPS ölçümü
+    const instantFps = rawDelta > 0.001 ? Math.min(120, 1 / rawDelta) : 60;
+    const prevFps = sceneTelemetry.effectiveFps > 0 ? sceneTelemetry.effectiveFps : 60;
+    sceneTelemetry.effectiveFps = prevFps * 0.9 + instantFps * 0.1;
+
+    if (state.degradeCooldown > 0) {
+      state.degradeCooldown = Math.max(0, state.degradeCooldown - Math.min(rawDelta, 0.1));
+    }
+
+    if (qualityMode === 'auto' && state.degradeCooldown <= 0) {
       if (rawDelta > SLOW_FRAME_THRESHOLD) {
         state.slowFrames += 1;
         if (state.slowFrames >= CONSECUTIVE_SLOW_FRAMES) {
-          state.degraded = true;
-          onDegradeQuality();
+          state.slowFrames = 0;
+          state.degradeCooldown = DEGRADE_COOLDOWN_SEC;
+          degradeEffectiveTier();
+          onDegradeQuality?.();
         }
       } else {
         state.slowFrames = 0;
       }
+    } else {
+      state.slowFrames = 0;
     }
 
     const phase = sceneTelemetry.phase;
     if (phase === 'idle' || phase === 'finished') {
+      sceneTelemetry.throttle = 0;
       return;
     }
 
@@ -222,13 +293,20 @@ export function useSimulationLoop({
 
     const transitionPhase = (next: SimulationPhase) => {
       sceneTelemetry.phase = next;
+      if (next === 'idle' || next === 'finished' || next === 'crashed') {
+        sceneTelemetry.throttle = 0;
+        soundEngine.stopMotionAudio?.();
+      }
       setSimulationPhase(next);
       callbacks?.onPhaseChange?.(next);
     };
 
     if (phase === 'crashed') {
+      sceneTelemetry.throttle = 0;
       state.vy += GRAVITY * dt;
-      sceneTelemetry.x += state.vx * dt;
+      const dxCrash = state.vx * dt;
+      sceneTelemetry.x += dxCrash;
+      sceneTelemetry.wheelAngleRad += dxCrash / WHEEL_RADIUS;
       state.crashVisualY += state.vy * dt;
       sceneTelemetry.y = state.crashVisualY;
       sceneTelemetry.dy = Math.abs(state.vx) > 0.05 ? state.vy / state.vx : -8;
@@ -251,17 +329,38 @@ export function useSimulationLoop({
         const effectiveSlope = Math.min(Math.abs(slope), 4);
         const dx = (speed * dt) / Math.sqrt(1 + effectiveSlope * effectiveSlope);
         sceneTelemetry.x = Math.min(0, sceneTelemetry.x + dx);
+        sceneTelemetry.wheelAngleRad += dx / WHEEL_RADIUS;
         const nextLookup = sampleTrackAt(analysis, sceneTelemetry.x);
         if (nextLookup.valid) {
           sceneTelemetry.y = nextLookup.y;
           sceneTelemetry.dy = nextLookup.dy;
         }
         sceneTelemetry.speed = speed;
+        sceneTelemetry.throttle = computeThrottle(speed, sceneTelemetry.dy, 'slowmo_kink');
         const approachFrac = Math.max(
           0,
           Math.min(1, (sceneTelemetry.x - SLOWMO_CONFIG.startX) / Math.abs(SLOWMO_CONFIG.startX))
         );
         sceneTelemetry.slowMoProgress = approachFrac * 0.25;
+
+        state.smokeTimer += dt;
+        const smokeInterval = trainArchetype === 'steam_br86' ? 0.22 : 0.3;
+        if (state.smokeTimer >= smokeInterval) {
+          state.smokeTimer = 0;
+          emitSmokePuff(
+            particleControllerRef.current,
+            trainArchetype,
+            sceneTelemetry.x,
+            sceneTelemetry.y,
+            sceneTelemetry.dy
+          );
+        }
+        soundEngine.updateMotionAudio?.(
+          sceneTelemetry.speed,
+          sceneTelemetry.dy,
+          'slowmo_kink',
+          trainArchetype
+        );
         return;
       }
 
@@ -274,6 +373,9 @@ export function useSimulationLoop({
       sceneTelemetry.y = analysis.pointZeroValue ?? outcomeToY(analysis.limitLeft, 0);
       sceneTelemetry.dy = outcomeToSlope(analysis.derivLeft);
       sceneTelemetry.speed = 0;
+      sceneTelemetry.throttle = 0;
+
+      soundEngine.updateMotionAudio?.(0, sceneTelemetry.dy, 'slowmo_kink', trainArchetype);
 
       if (holdFrac >= 1) {
         const jointY = clampRenderY(
@@ -295,10 +397,14 @@ export function useSimulationLoop({
 
     // phase === 'running'
     if (!state.leftHasTrack) {
-      sceneTelemetry.x += BASE_SPEED * dt;
+      const dxMissing = BASE_SPEED * dt;
+      sceneTelemetry.x += dxMissing;
+      sceneTelemetry.wheelAngleRad += dxMissing / WHEEL_RADIUS;
       sceneTelemetry.y = 0;
       sceneTelemetry.dy = 0;
       sceneTelemetry.speed = BASE_SPEED;
+      sceneTelemetry.throttle = computeThrottle(BASE_SPEED, 0, 'running');
+      soundEngine.updateMotionAudio?.(BASE_SPEED, 0, 'running', trainArchetype);
       if (sceneTelemetry.x >= -5.2) {
         state.crashVisualY = 0;
         state.vx = 0.8;
@@ -335,12 +441,18 @@ export function useSimulationLoop({
       state.slowMoTriggered = true;
       state.slowMoTimer = 0;
       sceneTelemetry.x = nextX;
+      sceneTelemetry.wheelAngleRad += dx / WHEEL_RADIUS;
       const enterSample = sampleTrackAt(analysis, nextX);
       if (enterSample.valid) {
         sceneTelemetry.y = enterSample.y;
         sceneTelemetry.dy = enterSample.dy;
       }
       sceneTelemetry.speed = BASE_SPEED * SLOWMO_CONFIG.timeScale;
+      sceneTelemetry.throttle = computeThrottle(
+        sceneTelemetry.speed,
+        sceneTelemetry.dy,
+        'slowmo_kink'
+      );
       sceneTelemetry.slowMoProgress = 0;
 
       soundEngine.playSlowMoWhoosh();
@@ -417,10 +529,12 @@ export function useSimulationLoop({
 
     if (nextX >= SCENE_DOMAIN.xMax) {
       const endSample = interpolateSamples(analysis.rightSamples, SCENE_DOMAIN.xMax);
+      sceneTelemetry.wheelAngleRad += (SCENE_DOMAIN.xMax - sceneTelemetry.x) / WHEEL_RADIUS;
       sceneTelemetry.x = SCENE_DOMAIN.xMax;
       sceneTelemetry.y = endSample.valid ? endSample.y : sceneTelemetry.y;
       sceneTelemetry.dy = endSample.valid && Number.isFinite(endSample.dy) ? endSample.dy : 0;
       sceneTelemetry.speed = 0;
+      sceneTelemetry.throttle = 0;
       soundEngine.playSuccessChime();
       transitionPhase('finished');
       callbacks?.onFinish?.();
@@ -449,10 +563,32 @@ export function useSimulationLoop({
     }
 
     sceneTelemetry.x = nextX;
+    sceneTelemetry.wheelAngleRad += dx / WHEEL_RADIUS;
     if (nextLookup.valid) {
       sceneTelemetry.y = nextLookup.y;
       sceneTelemetry.dy = nextLookup.dy;
     }
     sceneTelemetry.speed = BASE_SPEED;
+    sceneTelemetry.throttle = computeThrottle(BASE_SPEED, sceneTelemetry.dy, 'running');
+
+    state.smokeTimer += dt;
+    const smokeInterval = trainArchetype === 'steam_br86' ? 0.11 : 0.16;
+    if (state.smokeTimer >= smokeInterval) {
+      state.smokeTimer = 0;
+      emitSmokePuff(
+        particleControllerRef.current,
+        trainArchetype,
+        sceneTelemetry.x,
+        sceneTelemetry.y,
+        sceneTelemetry.dy
+      );
+    }
+
+    soundEngine.updateMotionAudio?.(
+      sceneTelemetry.speed,
+      sceneTelemetry.dy,
+      'running',
+      trainArchetype
+    );
   });
 }

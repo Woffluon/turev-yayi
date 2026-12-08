@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { AYT_TASKS, PRESETS, analyzePiecewise, buildAytSpec } from '../math';
 import { soundEngine } from '../audio/synth';
+import { stepDownTier } from '../scene/quality';
 import { resetTelemetry, sceneTelemetry } from './telemetry';
 import type {
   AppTab,
@@ -10,8 +11,11 @@ import type {
   PiecewiseSpec,
   PredictionState,
   PresetExample,
+  QualityMode,
+  QualityTier,
   SimulationPhase,
   TrackAnalysis,
+  TrainArchetype,
 } from '../types/contracts';
 
 const SNAP_THRESHOLD = 0.04;
@@ -48,6 +52,11 @@ export interface AppState {
   simulationRunId: number;
   cameraPreset: CameraPreset;
   muted: boolean;
+  trainArchetype: TrainArchetype;
+  qualityMode: QualityMode;
+  detectedTier: QualityTier;
+  effectiveTier: QualityTier;
+  showFps: boolean;
 
   setActiveTab: (tab: AppTab) => void;
   selectPreset: (presetId: string) => void;
@@ -68,6 +77,12 @@ export interface AppState {
   cycleCameraPreset: () => void;
   setMuted: (muted: boolean) => void;
   toggleMuted: () => void;
+  setTrainArchetype: (archetype: TrainArchetype) => void;
+  setQualityMode: (mode: QualityMode) => void;
+  setDetectedTier: (tier: QualityTier) => void;
+  degradeEffectiveTier: () => void;
+  setShowFps: (show: boolean) => void;
+  toggleShowFps: () => void;
   isJointHidden: () => boolean;
 }
 
@@ -226,6 +241,11 @@ export const useAppStore = create<AppState>()((set, get) => ({
   simulationRunId: 0,
   cameraPreset: 'iso',
   muted: false,
+  trainArchetype: 'steam_br86',
+  qualityMode: 'auto',
+  detectedTier: 'faz2',
+  effectiveTier: 'faz2',
+  showFps: false,
 
   setActiveTab(tab) {
     const state = get();
@@ -647,6 +667,37 @@ export const useAppStore = create<AppState>()((set, get) => ({
     const nextMuted = !get().muted;
     soundEngine.setMuted(nextMuted);
     set({ muted: nextMuted });
+  },
+
+  setTrainArchetype(archetype) {
+    set({ trainArchetype: archetype });
+  },
+
+  setQualityMode(mode) {
+    const state = get();
+    const effectiveTier = mode === 'auto' ? state.detectedTier : mode;
+    set({ qualityMode: mode, effectiveTier });
+  },
+
+  setDetectedTier(tier) {
+    const state = get();
+    const effectiveTier = state.qualityMode === 'auto' ? tier : state.effectiveTier;
+    set({ detectedTier: tier, effectiveTier });
+  },
+
+  degradeEffectiveTier() {
+    const state = get();
+    const next = stepDownTier(state.effectiveTier);
+    if (next === state.effectiveTier) return;
+    set({ effectiveTier: next });
+  },
+
+  setShowFps(show) {
+    set({ showFps: show });
+  },
+
+  toggleShowFps() {
+    set((state) => ({ showFps: !state.showFps }));
   },
 
   isJointHidden() {

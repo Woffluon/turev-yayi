@@ -1,0 +1,87 @@
+{
+  "assets": [
+    {
+      "id": "steam_engine",
+      "path": "/audio/steam_engine.ogg",
+      "archetype": "steam_br86",
+      "role": "engine_loop",
+      "license": "Public Domain",
+      "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+      "author": "aradlaw",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Steam_engine.ogg",
+      "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/6/6c/Steam_engine.ogg",
+      "bytes": 900329,
+      "format": "ogg"
+    },
+    {
+      "id": "steam_whistle",
+      "path": "/audio/steam_whistle.ogg",
+      "archetype": "steam_br86",
+      "role": "horn",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "author": "Work With Sounds / Konrad Gutkowski",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:WWS_SteamWhistle.ogg",
+      "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/5/51/WWS_SteamWhistle.ogg",
+      "bytes": 134484,
+      "format": "ogg"
+    },
+    {
+      "id": "commuter_motor",
+      "path": "/audio/commuter_motor.ogg",
+      "archetype": "diesel_f4nv",
+      "role": "engine_loop",
+      "license": "Public Domain",
+      "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+      "author": "stephan (PDSounds #287)",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Droning_train_motor_on_halt.ogg",
+      "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/6/65/Droning_train_motor_on_halt.ogg",
+      "bytes": 120731,
+      "format": "ogg"
+    },
+    {
+      "id": "rail_locomotive",
+      "path": "/audio/rail_locomotive.ogg",
+      "archetype": "steam_br86",
+      "role": "rail_bed",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "author": "Work With Sounds / Konrad Gutkowski",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:WWS_Steamlocomotive.ogg",
+      "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/2/22/WWS_Steamlocomotive.ogg",
+      "bytes": 456561,
+      "format": "ogg"
+    },
+    {
+      "id": "commuter_rail",
+      "path": "/audio/commuter_rail.ogg",
+      "archetype": "commuter_kiha40",
+      "role": "engine_loop",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "author": "Work With Sounds / Monika Widzicka",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:WWS_102Ntrambackofthecar.ogg",
+      "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/c/c7/WWS_102Ntrambackofthecar.ogg",
+      "bytes": 814861,
+      "format": "ogg"
+    },
+    {
+      "id": "diesel_horn",
+      "path": "/audio/diesel_horn.ogg",
+      "archetype": "diesel_f4nv",
+      "role": "horn",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "author": "Work With Sounds / Dušan Oblak",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:WWS_CityBusMANSG220horn.ogg",
+      "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/3/39/WWS_CityBusMANSG220horn.ogg",
+      "bytes": 403626,
+      "format": "ogg"
+    }
+  ],
+  "totals": {
+    "files": 6,
+    "audioBytes": 2830592,
+    "budgetMaxBytes": 3145728
+  }
+}

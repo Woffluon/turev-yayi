@@ -14,18 +14,20 @@ const PLOT_LEFT_GUTTER = 38;
 const PLOT_RIGHT_GUTTER = 10;
 const AUTO_SCALE_CLAMP = 12;
 
-const COLOR_BG = '#ffffff';
-const COLOR_AIR = 'rgba(243, 249, 254, 0.94)';
-const COLOR_INK = '#000000';
-const COLOR_MUTED = '#666666';
-const COLOR_SUBDUED = '#8f8f8f';
-const COLOR_EDGE = 'rgba(0, 0, 0, 0.12)';
-const COLOR_GRID = 'rgba(0, 0, 0, 0.06)';
-const COLOR_AXIS = 'rgba(0, 0, 0, 0.22)';
-const COLOR_CYAN = '#28b5f6';
-const COLOR_ORANGE = '#f97316';
-const COLOR_SUCCESS = '#10b981';
-const COLOR_DANGER = '#ef4444';
+const COLOR_PAPER = '#f8f6f1';
+const COLOR_BG = '#fcfbf8';
+const COLOR_STATS_BG = '#f4f1ea';
+const COLOR_AIR = 'rgba(238, 245, 250, 0.94)';
+const COLOR_INK = '#1b2128';
+const COLOR_MUTED = '#525c68';
+const COLOR_SUBDUED = '#6e7783';
+const COLOR_EDGE = 'rgba(27, 33, 40, 0.16)';
+const COLOR_GRID = 'rgba(27, 33, 40, 0.065)';
+const COLOR_AXIS = 'rgba(27, 33, 40, 0.25)';
+const COLOR_CYAN = '#0284c7';
+const COLOR_ORANGE = '#d97706';
+const COLOR_SUCCESS = '#059669';
+const COLOR_DANGER = '#dc2626';
 
 const FONT_FAMILY = '"Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
 
@@ -187,7 +189,7 @@ function drawFrostedVeil(
   ctx.rect(x, y, w, h);
   ctx.clip();
 
-  ctx.strokeStyle = 'rgba(40, 181, 246, 0.14)';
+  ctx.strokeStyle = 'rgba(2, 132, 199, 0.14)';
   ctx.lineWidth = 1;
   const step = 12;
   for (let d = -h; d < w + h; d += step) {
@@ -197,7 +199,7 @@ function drawFrostedVeil(
     ctx.stroke();
   }
 
-  ctx.strokeStyle = 'rgba(40, 181, 246, 0.45)';
+  ctx.strokeStyle = 'rgba(2, 132, 199, 0.45)';
   ctx.setLineDash([4, 4]);
   ctx.strokeRect(x + 0.5, y + 0.5, Math.max(0, w - 1), Math.max(0, h - 1));
   ctx.setLineDash([]);
@@ -309,7 +311,7 @@ function renderMicroscopeTop(
 
   const zeroY = toScopeY(0);
   if (zeroY >= y + 20 && zeroY <= y + h - 8) {
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.14)';
+    ctx.strokeStyle = 'rgba(27, 33, 40, 0.15)';
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(x, zeroY);
@@ -336,7 +338,7 @@ function renderMicroscopeTop(
           analysis.checklist.step3Continuous
         ) {
           ctx.save();
-          ctx.strokeStyle = 'rgba(40, 181, 246, 0.42)';
+          ctx.strokeStyle = 'rgba(2, 132, 199, 0.42)';
           ctx.lineWidth = 1.5;
           ctx.setLineDash([4, 4]);
           ctx.beginPath();
@@ -431,7 +433,7 @@ function renderMicroscopeTop(
         ctx.moveTo(cx, arcCenterY);
         ctx.arc(cx, arcCenterY, arcR, aL, aL + diff, diff < 0);
         ctx.closePath();
-        ctx.fillStyle = 'rgba(249, 115, 22, 0.16)';
+        ctx.fillStyle = 'rgba(217, 119, 6, 0.18)';
         ctx.fill();
 
         ctx.beginPath();
@@ -483,7 +485,7 @@ function renderMicroscopeTop(
       if (analysis.checklist.step4Differentiable) {
         ctx.beginPath();
         ctx.arc(cx, py, 9, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(16, 185, 129, 0.2)';
+        ctx.fillStyle = 'rgba(5, 150, 105, 0.2)';
         ctx.fill();
       }
       const pointColor = analysis.checklist.step3Continuous ? COLOR_SUCCESS : COLOR_DANGER;
@@ -511,7 +513,7 @@ function renderMicroscopeTop(
   ctx.font = `600 11px ${FONT_FAMILY}`;
   const badgeW = ctx.measureText(badgeText).width + 14;
   drawRoundedRectPath(ctx, x + 8, y + 7, badgeW, 20, 10);
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+  ctx.fillStyle = 'rgba(252, 251, 248, 0.94)';
   ctx.fill();
   ctx.strokeStyle = COLOR_EDGE;
   ctx.lineWidth = 1;
@@ -526,7 +528,7 @@ function renderMicroscopeTop(
   // Sağ kutu: 5 canlı sayı (lim⁻, f(0), lim⁺, f'₋(0), f'₊(0))
   ctx.save();
   drawRoundedRectPath(ctx, statsX, y, statsW, h, 6);
-  ctx.fillStyle = '#fafafa';
+  ctx.fillStyle = COLOR_STATS_BG;
   ctx.fill();
   ctx.lineWidth = 1;
   ctx.strokeStyle = COLOR_EDGE;
@@ -573,7 +575,7 @@ function renderMicroscopeTop(
     const midY = ry + rowH / 2;
 
     if (idx > 0) {
-      ctx.strokeStyle = 'rgba(0, 0, 0, 0.06)';
+      ctx.strokeStyle = 'rgba(27, 33, 40, 0.08)';
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(statsX + 10, ry);
@@ -751,7 +753,7 @@ function renderSyncChart(ctx: CanvasRenderingContext2D, params: ChartPlotParams)
     edgeAtStart: boolean
   ): void => {
     ctx.strokeStyle = curveColor;
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 2.25;
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
     ctx.beginPath();
@@ -907,7 +909,7 @@ function renderSyncChart(ctx: CanvasRenderingContext2D, params: ChartPlotParams)
   // Araç telemetri tarama çizgisi (telemetry.x)
   if (Number.isFinite(telemetryX) && telemetryX >= DOMAIN_MIN && telemetryX <= DOMAIN_MAX) {
     const tx = toX(telemetryX);
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.45)';
+    ctx.strokeStyle = 'rgba(27, 33, 40, 0.48)';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.moveTo(tx, boxY);
@@ -927,7 +929,7 @@ function renderSyncChart(ctx: CanvasRenderingContext2D, params: ChartPlotParams)
   if (hoverX !== null && Number.isFinite(hoverX) && hoverX >= DOMAIN_MIN && hoverX <= DOMAIN_MAX) {
     const hx = toX(hoverX);
     ctx.save();
-    ctx.strokeStyle = 'rgba(40, 181, 246, 0.75)';
+    ctx.strokeStyle = 'rgba(2, 132, 199, 0.78)';
     ctx.lineWidth = 1.25;
     ctx.setLineDash([4, 3]);
     ctx.beginPath();
@@ -953,7 +955,7 @@ function renderSyncChart(ctx: CanvasRenderingContext2D, params: ChartPlotParams)
     ctx.font = `500 11px ${FONT_FAMILY}`;
     const rw = ctx.measureText(readout).width + 12;
     drawRoundedRectPath(ctx, boxX + boxW - rw - 8, boxY + 6, rw, 19, 9.5);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
+    ctx.fillStyle = 'rgba(252, 251, 248, 0.95)';
     ctx.fill();
     ctx.strokeStyle = COLOR_EDGE;
     ctx.lineWidth = 1;
@@ -973,7 +975,7 @@ function renderSyncChart(ctx: CanvasRenderingContext2D, params: ChartPlotParams)
 
   // Sol üst grafik etiketi (f(x) veya f'(x))
   drawRoundedRectPath(ctx, plotLeft + 6, boxY + 6, 36, 19, 9.5);
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+  ctx.fillStyle = 'rgba(252, 251, 248, 0.94)';
   ctx.fill();
   ctx.strokeStyle = COLOR_EDGE;
   ctx.lineWidth = 1;
@@ -1002,7 +1004,7 @@ export function renderMicroscopeCanvas(
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, width, height);
 
-  ctx.fillStyle = COLOR_BG;
+  ctx.fillStyle = COLOR_PAPER;
   ctx.fillRect(0, 0, width, height);
 
   const innerW = Math.max(200, width - PLOT_PAD_X * 2);

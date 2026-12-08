@@ -27,20 +27,20 @@
 }
 
 .four-step-item.is-pass {
-  background: rgba(16, 185, 129, 0.1);
-  border-color: rgba(16, 185, 129, 0.45);
+  background: rgba(5, 150, 105, 0.1);
+  border-color: rgba(5, 150, 105, 0.45);
   color: #065f46;
 }
 
 .four-step-item.is-fail {
-  background: rgba(239, 68, 68, 0.1);
-  border-color: rgba(239, 68, 68, 0.45);
+  background: rgba(220, 38, 38, 0.1);
+  border-color: rgba(220, 38, 38, 0.45);
   color: #991b1b;
 }
 
 .four-step-item.is-hidden {
   background: var(--color-air);
-  border-color: rgba(40, 181, 246, 0.35);
+  border-color: rgba(2, 132, 199, 0.35);
   color: var(--color-muted);
 }
 
@@ -58,17 +58,17 @@
 
 .four-step-item.is-pass .four-step-icon {
   background: var(--color-success);
-  color: var(--color-canvas);
+  color: var(--color-surface);
 }
 
 .four-step-item.is-fail .four-step-icon {
   background: var(--color-danger);
-  color: var(--color-canvas);
+  color: var(--color-surface);
 }
 
 .four-step-item.is-hidden .four-step-icon {
   background: var(--color-ink);
-  color: var(--color-canvas);
+  color: var(--color-surface);
 }
 
 .four-step-label {
@@ -94,7 +94,7 @@
   position: relative;
   flex: 1 1 auto;
   min-height: 240px;
-  background: var(--color-canvas);
+  background: var(--color-surface);
 }
 
 .microscope-canvas {

@@ -1,39 +1,54 @@
-/* OpenAI — intelligence in living color design tokens */
+/* Türev Yayı — Endüstriyel Demiryolu Mühendislik Stili Tokenları */
 :root {
-  /* Accent colors */
-  --color-headline-accent: #28b5f6;
-  --color-air: #f3f9fe;
+  /* Accent & Signal colors */
+  --color-headline-accent: #0284c7;
+  --color-signal-bright: #28b5f6;
+  --color-brass: #d97706;
+  --color-brass-soft: rgba(217, 119, 6, 0.12);
+  --color-air: #eef5fa;
 
-  /* Neutral colors */
-  --color-ink: #000000;
-  --color-muted: #666666;
-  --color-subdued: #8f8f8f;
-  --color-edge: rgba(0, 0, 0, 0.12);
-  --color-band-edge: rgba(0, 0, 0, 0.08);
-  --color-wash: rgba(0, 0, 0, 0.04);
-  --color-wash-hover: rgba(0, 0, 0, 0.12);
-  --color-locale: #f1f1f1;
+  /* Industrial Drafting Paper & Iron-Steel Neutrals */
+  --color-ink: #1b2128;
+  --color-muted: #525c68;
+  --color-subdued: #6e7783;
+  --color-edge: rgba(27, 33, 40, 0.14);
+  --color-band-edge: rgba(27, 33, 40, 0.1);
+  --color-wash: rgba(27, 33, 40, 0.05);
+  --color-wash-hover: rgba(27, 33, 40, 0.11);
+  --color-locale: #efece4;
   --color-photo-backing: #ece7df;
-  --color-canvas: #ffffff;
-  --color-canvas-nav: rgba(255, 255, 255, 0.85);
-  --color-focus-ring: rgba(0, 0, 0, 0.44);
+  --color-canvas: #f8f6f1;
+  --color-surface: #fcfbf8;
+  --color-surface-hud: rgba(252, 251, 248, 0.92);
+  --color-canvas-nav: rgba(248, 246, 241, 0.92);
+  --color-focus-ring: rgba(2, 132, 199, 0.55);
 
   /* Semantic & 3D/2D mathematical visualization tokens */
-  --color-success: #10b981;
-  --color-danger: #ef4444;
-  --color-warning: #f97316;
+  --color-success: #059669;
+  --color-danger: #dc2626;
+  --color-warning: #d97706;
   --surface-blue-atmosphere: linear-gradient(
     180deg,
-    var(--color-air) 0%,
-    var(--color-canvas) 100%
+    #e9f2f9 0%,
+    #f8f6f1 100%
   );
   --surface-blue-band: linear-gradient(
-    rgba(227, 227, 227, 0) 0%,
-    rgba(193, 227, 252, 0.2) 100%
+    rgba(27, 33, 40, 0) 0%,
+    rgba(2, 132, 199, 0.12) 100%
+  );
+  --surface-drafting-grid: linear-gradient(
+    to right,
+    rgba(27, 33, 40, 0.035) 1px,
+    transparent 1px
+  ),
+  linear-gradient(
+    to bottom,
+    rgba(27, 33, 40, 0.035) 1px,
+    transparent 1px
   );
 
   /* Typography */
-  --font-sans: "OpenAI Sans", "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
   --text-heading-lg: 48px;

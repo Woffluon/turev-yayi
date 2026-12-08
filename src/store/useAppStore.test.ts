@@ -9,6 +9,9 @@ describe('useAppStore (RAM-only Zustand store)', () => {
     useAppStore.getState().setPredictionEnabled(false);
     useAppStore.getState().setMuted(false);
     useAppStore.getState().setCameraPreset('iso');
+    useAppStore.getState().setTrainArchetype('steam_br86');
+    useAppStore.getState().setDetectedTier('faz2');
+    useAppStore.getState().setQualityMode('auto');
     useAppStore.getState().resetSimulation();
   });
 
@@ -164,5 +167,63 @@ describe('useAppStore (RAM-only Zustand store)', () => {
     expect(useAppStore.getState().cameraPreset).toBe('fpv');
     useAppStore.getState().cycleCameraPreset();
     expect(useAppStore.getState().cameraPreset).toBe('side');
+  });
+
+  it('tren arketipi, kalite kademesi ve auto/degrade davranışını RAM-only korur', () => {
+    const initial = useAppStore.getState();
+    expect(initial.trainArchetype).toBe('steam_br86');
+    expect(initial.qualityMode).toBe('auto');
+    expect(initial.detectedTier).toBe('faz2');
+    expect(initial.effectiveTier).toBe('faz2');
+
+    initial.setTrainArchetype('diesel_f4nv');
+    expect(useAppStore.getState().trainArchetype).toBe('diesel_f4nv');
+
+    initial.setTrainArchetype('commuter_kiha40');
+    expect(useAppStore.getState().trainArchetype).toBe('commuter_kiha40');
+
+    // Auto modda detectedTier değişince effectiveTier senkronlanır
+    useAppStore.getState().setDetectedTier('faz3_4');
+    expect(useAppStore.getState().detectedTier).toBe('faz3_4');
+    expect(useAppStore.getState().effectiveTier).toBe('faz3_4');
+
+    // FPS koruması kademe düşürür: faz3_4 -> faz2 -> faz1 -> faz1
+    useAppStore.getState().degradeEffectiveTier();
+    expect(useAppStore.getState().effectiveTier).toBe('faz2');
+    useAppStore.getState().degradeEffectiveTier();
+    expect(useAppStore.getState().effectiveTier).toBe('faz1');
+    useAppStore.getState().degradeEffectiveTier();
+    expect(useAppStore.getState().effectiveTier).toBe('faz1');
+
+    // Manuel mod seçildiğinde detectedTier güncellemeleri effectiveTier'ı ezmez
+    useAppStore.getState().setQualityMode('faz3_4');
+    expect(useAppStore.getState().qualityMode).toBe('faz3_4');
+    expect(useAppStore.getState().effectiveTier).toBe('faz3_4');
+
+    useAppStore.getState().setDetectedTier('faz1');
+    expect(useAppStore.getState().detectedTier).toBe('faz1');
+    expect(useAppStore.getState().effectiveTier).toBe('faz3_4');
+
+    // Yeniden auto moda geçince detectedTier devreye girer
+    useAppStore.getState().setQualityMode('auto');
+    expect(useAppStore.getState().effectiveTier).toBe('faz1');
+
+    // FPS göstergesi varsayılan kapalıdır ve RAM-only açılıp kapatılabilir
+    expect(useAppStore.getState().showFps).toBe(false);
+    useAppStore.getState().toggleShowFps();
+    expect(useAppStore.getState().showFps).toBe(true);
+    useAppStore.getState().setShowFps(false);
+    expect(useAppStore.getState().showFps).toBe(false);
+  });
+
+  it('yeni telemetri alanlarını (wheelAngleRad, throttle, effectiveFps) korur ve sıfırlar', () => {
+    sceneTelemetry.wheelAngleRad = 3.14;
+    sceneTelemetry.throttle = 0.85;
+    sceneTelemetry.effectiveFps = 48;
+
+    resetTelemetry(-6, 0, 0);
+    expect(sceneTelemetry.wheelAngleRad).toBe(0);
+    expect(sceneTelemetry.throttle).toBe(0);
+    expect(sceneTelemetry.effectiveFps).toBe(48);
   });
 });

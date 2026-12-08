@@ -359,4 +359,89 @@ test.describe('Türev Yayı — Akıllı Tahta E2E Doğrulaması', () => {
     expect(consoleErrors).toEqual([]);
     expect(pageErrors).toEqual([]);
   });
+
+  test('7. StageOverlayHud: Lokomotif ve FATİH kalite kademesi seçimi, sıfır taşma ve çevrimdışı bütünlük', async ({
+    page,
+  }) => {
+    const consoleErrors: string[] = [];
+    const pageErrors: string[] = [];
+    const externalRequests: string[] = [];
+
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text());
+    });
+    page.on('pageerror', (err) => {
+      pageErrors.push(err.message);
+    });
+    page.on('request', (req) => {
+      const url = new URL(req.url());
+      if (url.protocol === 'http:' || url.protocol === 'https:') {
+        if (url.hostname !== '127.0.0.1' && url.hostname !== 'localhost') {
+          externalRequests.push(req.url());
+        }
+      }
+    });
+
+    for (const viewport of [
+      { width: 1920, height: 1080 },
+      { width: 1366, height: 768 },
+    ]) {
+      await page.setViewportSize(viewport);
+      await page.goto('/');
+      await assertCanvasesRendered(page);
+
+      // Varsayılan olarak FPS ve ayarlar popover'ı gizli olmalı (minimal 3B ekran)
+      await expect(page.locator('.stage-hud-fps-chip')).toHaveCount(0);
+      await expect(page.getByRole('dialog', { name: 'Sahne Ayarları' })).toHaveCount(0);
+      await expect(page.locator('.stage-hud-speed')).toContainText('km/s');
+
+      // Sağ üstteki ayarlar (⚙) butonunu aç
+      const settingsBtn = page.getByRole('button', { name: 'Sahne Ayarları' });
+      await expect(settingsBtn).toBeVisible();
+      await settingsBtn.click();
+
+      const settingsDialog = page.getByRole('dialog', { name: 'Sahne Ayarları' });
+      await expect(settingsDialog).toBeVisible();
+
+      const locoGroup = settingsDialog.getByRole('group', { name: 'Lokomotif Seçimi' });
+      const qualityGroup = settingsDialog.getByRole('group', { name: 'Performans Kademesi' });
+      const fpsSwitch = settingsDialog.getByRole('switch', { name: 'FPS Göstergesi' });
+
+      await expect(locoGroup).toBeVisible();
+      await expect(qualityGroup).toBeVisible();
+      await expect(fpsSwitch).toHaveAttribute('aria-checked', 'false');
+
+      for (const locoLabel of ['Dizel', 'Banliyö', 'Buharlı'] as const) {
+        const btn = locoGroup.getByRole('button', { name: locoLabel, exact: true });
+        await btn.click();
+        await expect(btn).toHaveAttribute('aria-pressed', 'true');
+      }
+
+      for (const tierLabel of ['Faz 1', 'Faz 2', 'Faz 3-4', 'Oto'] as const) {
+        const btn = qualityGroup.getByRole('button', { name: tierLabel, exact: true });
+        await btn.click();
+        await expect(btn).toHaveAttribute('aria-pressed', 'true');
+      }
+
+      // FPS özel olarak açıldığında görünür, kapatıldığında tekrar gizlenir
+      await fpsSwitch.click();
+      await expect(fpsSwitch).toHaveAttribute('aria-checked', 'true');
+      await expect(page.locator('.stage-hud-fps-chip')).toBeVisible();
+      await fpsSwitch.click();
+      await expect(fpsSwitch).toHaveAttribute('aria-checked', 'false');
+      await expect(page.locator('.stage-hud-fps-chip')).toHaveCount(0);
+
+      await settingsBtn.click();
+      await expect(settingsDialog).toHaveCount(0);
+
+      await assertZeroViewportOverflow(
+        page,
+        `${viewport.width}x${viewport.height} - StageOverlayHud`
+      );
+    }
+
+    expect(externalRequests).toEqual([]);
+    expect(consoleErrors).toEqual([]);
+    expect(pageErrors).toEqual([]);
+  });
 });

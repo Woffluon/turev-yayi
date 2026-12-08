@@ -14,7 +14,13 @@ Lise 12. sınıf (MEB AYT) Limit, Süreklilik ve Birinci Türev konuları için 
 
 ## Ne Yapar?
 
-Türev Yayı, `x < 0`, `x = 0` ve `x > 0` dallarından oluşan bir parçalı fonksiyonu (`f₁(x)`, `f(0)`, `f₂(x)`) 3B stüdyo ray sahnesi ve `1000×` yakınlaştırmalı 2B `x = 0` eklem mikroskobuyla aynı anda inceler. Uygulama `1920×1080` ve `1366×768` akıllı tahtalarda dikey/yatay kaydırma olmadan (`100dvh`) tek ekranda çalışır.
+Türev Yayı, `x < 0`, `x = 0` ve `x > 0` dallarından oluşan bir parçalı fonksiyonu (`f₁(x)`, `f(0)`, `f₂(x)`) Endüstriyel Demiryolu Mühendislik estetiğine sahip 3B stüdyo ray sahnesi ve `1000×` yakınlaştırmalı 2B `x = 0` eklem mikroskobuyla aynı anda inceler. Uygulama `1920×1080` ve `1366×768` akıllı tahtalarda dikey/yatay kaydırma olmadan (`100dvh`) tek ekranda çalışır.
+
+### 3B Sahne Oyun HUD'u, Lokomotifler ve FATİH Kalite Katmanları
+
+- **3 Seçilebilir Lokomotif (`StageOverlayHud`):** Sahne içi üst HUD şeridinden **Buharlı** (`steam_br86` — BR 86 Buharlı Lokomotif), **Dizel** (`diesel_f4nv` — F4NV Anahat Dizel) ve **Banliyö** (`commuter_kiha40` — KiHa 40 Banliyö Rayotobüsü) modelleri anlık değiştirilebilir.
+- **FATİH Faz 1–4 Performans Katmanları (`src/scene/quality.ts`):** `Oto` donanım algılaması veya elle seçimle **Faz 1** (Temel / Akıcı, DPR `1.0`, gölgesiz), **Faz 2** (Dengeli, `512` gölge, `128px` prosedürel PBR) ve **Faz 3-4** (Tam PBR, `256px` normal haritalı PBR, `1024` gölge + `ContactShadows`, 1K HDRI, far konisi) kademeleri seçilir ve canlı FPS rozetiyle izlenir.
+- **Canlı Demiryolu Telemetrisi:** Alt sol oyun HUD'u simülasyon fazını, `km/s` hız göstergesini, `x`, `f(x)`, `f'(x)` değerlerini ve `transform: scaleX(...)` gaz/hız çubuğunu React yeniden çizimi tetiklemeden 60 FPS `rAF` döngüsüyle günceller.
 
 ### 3 Çalışma Sekmesi
 
@@ -31,7 +37,7 @@ Her analiz (`src/math/analyzer.ts`) ve 2B mikroskop doğrulama şeridi (`src/mic
 3. **3 Süreklilik:** `f(0) = lim` eşitliği sağlanıyor mu?
 4. **4 Türev:** Süreklilik sağlandıktan sonra sağ ve sol birinci türevler sonlu ve eşit mi (`f'(0⁻) = f'(0⁺)`)?
 
-Sürekli ancak türevlenemeyen durumlarda (`continuous_kink`, `continuous_vertical_tangent`) araç `x = 0` eklemine girdiğinde simülasyon `0.25×` ağır çekime geçer ve 3B uzayda sol (`#28b5f6`) / sağ (`#f97316`) teğet vektörleriyle kırılma açısını (`θ°`) gösterir.
+Sürekli ancak türevlenemeyen durumlarda (`continuous_kink`, `continuous_vertical_tangent`) lokomotif `x = 0` eklemine girdiğinde simülasyon `0.25×` ağır çekime geçer ve 3B uzayda sol (`#28b5f6`) / sağ (`#d97706`) teğet vektörleriyle kırılma açısını (`θ°`) gösterir.
 
 ---
 
@@ -47,8 +53,8 @@ flowchart LR
     Scene -->|"Kaza / Köşe / Varış"| Audio["soundEngine (Web Audio)"]
 ```
 
-- **Sıfır `eval()` Matematik Motoru:** Kullanıcı denklemleri `src/math/parser.ts` içindeki beyaz-listeli sözcük çözümleyici ve özyinelemeli iniş AST ayrıştırıcısı ile derlenir; birinci türev `src/math/evaluator.ts` içinde **Dual-Number Automatic Differentiation** ile hesaplanır. İkinci türev (`f''`) ve L'Hôpital kuralı yer almaz.
-- **Sıfır Harici CDN ve Sıfır Depolama:** Three.js, React Three Fiber, KaTeX, Inter yazı tipleri, CC0 GLB modelleri ve 1K HDRI yerel pakete dahildir. `localStorage`, `sessionStorage`, çerez veya analitik izleyici kullanılmaz.
+- **Sıfır `eval()` Matematik Motoru:** Kullanıcı denklemleri `src/math/parser.ts` içindeki beyaz-listeli sözcük çözümleyici ve özyinelemeli iniş AST ayrıştırıcısı ile derlenir; birinci türev `src/math/evaluator.ts` içinde **Dual-Number Automatic Differentiation** ile hesaplanır. Tüm matematiksel analiz ve görseller MEB 12. sınıf AYT müfredat sınırları içinde Tanım, Limit, Süreklilik ve Birinci Türev (`f'(x)`) kapsamındadır.
+- **Sıfır Harici CDN ve Sıfır Depolama:** Three.js, React Three Fiber, KaTeX, Inter yazı tipleri, CC0 GLB modelleri, 1K HDRI, prosedürel PBR dokular (`src/scene/pbrTextures.ts`) ve yerel ses varlıkları (`public/audio/` + Web Audio sentezi) yerel pakete dahildir. `localStorage`, `sessionStorage`, çerez veya analitik izleyici kullanılmaz.
 
 ---
 
@@ -80,15 +86,19 @@ src/
   math/         Sıfır-eval AST ayrıştırıcı, Dual-Number AD, 4 adımlı x=0 analizörü,
                 LaTeX biçimlendirici, 14 örnek (PRESETS) ve 5 AYT görevi (AYT_TASKS)
   store/        RAM içi Zustand deposu (useAppStore) ve 60 FPS sceneTelemetry köprüsü
-  audio/        Web Audio API prosedürel ses sentezleyicisi (synth.ts)
-  scene/        R3F stüdyo sahnesi, ray ağı, GLB/prosedürel araç ve istasyonlar,
+  audio/        Web Audio API prosedürel ses sentezleyicisi ve yerel ses motoru (synth.ts)
+  scene/        R3F stüdyo sahnesi, ray ağı, 3 lokomotif (Buharlı/Dizel/Banliyö),
+                FATİH Faz 1–4 kalite profilleri (quality.ts), prosedürel PBR (pbrTextures.ts),
                 0.25× ağır çekim döngüsü, teğet vektörleri ve WebGL yedeği
   microscope/   1000× x=0 eklem mikroskobu, f(x) ve f'(x) grafikleri, FourStepBar
-  ui/           TopBar, ExplorePanel, AytPanel, PredictPanel, MathKeypad, FormulaDisplay
+  ui/           TopBar, StageOverlayHud, ExplorePanel, AytPanel, PredictPanel,
+                MathKeypad, FormulaDisplay
   hooks/        Girdi alanlarına duyarlı klavye kısayolları (useHotkeys)
-  styles/       design.md tokenları (tokens.css) ve 100dvh sıfır-kaydırma düzeni (layout.css)
+  styles/       Endüstriyel Demiryolu Mühendislik tokenları (tokens.css) ve
+                100dvh sıfır-kaydırma düzeni (layout.css)
   types/        Paylaşılan TypeScript sözleşmeleri (contracts.ts)
 public/
+  audio/        Çevrimdışı yerel demiryolu ve uyarı ses varlıkları
   models/       CC0 3B GLB modelleri (vehicle.glb, station.glb), manifest.json ve LICENSES.md
   hdri/         CC0 1K stüdyo HDRI ortam haritası (studio_light_1k.hdr)
   brand/        Geometrik SVG logo seti (logo-mark.svg, logo-mark-mono.svg, favicon.svg) ve BRAND.md
