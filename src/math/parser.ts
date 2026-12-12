@@ -31,6 +31,9 @@ type Token =
   | { type: 'bar'; pos: number }
   | { type: 'eof'; pos: number };
 
+const MAX_EXPR_LENGTH = 512;
+const MAX_PARSE_DEPTH = 64;
+
 const FUNCTIONS = new Set<FuncName>([
   'sin',
   'cos',
@@ -167,9 +170,21 @@ function tokenize(input: string): Token[] {
 class Parser {
   private readonly tokens: Token[];
   private cursor = 0;
+  private depth = 0;
 
   constructor(tokens: Token[]) {
     this.tokens = tokens;
+  }
+
+  private enterDepth(pos: number): void {
+    this.depth++;
+    if (this.depth > MAX_PARSE_DEPTH) {
+      throw new ParseError('İfade iç içe derinlik sınırını aşıyor.', pos);
+    }
+  }
+
+  private exitDepth(): void {
+    this.depth--;
   }
 
   private peek(): Token {
@@ -278,8 +293,13 @@ class Parser {
           next.pos
         );
       }
-      const operand = this.parsePower();
-      return tok.value === '+' ? operand : { kind: 'unary', op: '-', operand };
+      this.enterDepth(tok.pos);
+      try {
+        const operand = this.parsePower();
+        return tok.value === '+' ? operand : { kind: 'unary', op: '-', operand };
+      } finally {
+        this.exitDepth();
+      }
     }
     return this.parsePower();
   }
@@ -289,8 +309,13 @@ class Parser {
     const tok = this.peek();
     if (tok.type === 'op' && tok.value === '^') {
       this.consume();
-      const exponent = this.parseUnary(false);
-      return { kind: 'binary', op: '^', left: base, right: exponent };
+      this.enterDepth(tok.pos);
+      try {
+        const exponent = this.parseUnary(false);
+        return { kind: 'binary', op: '^', left: base, right: exponent };
+      } finally {
+        this.exitDepth();
+      }
     }
     return base;
   }
@@ -323,7 +348,13 @@ class Parser {
         if (this.peek().type === 'rparen') {
           throw new ParseError(`'${tok.name}()' içi boş olamaz.`, this.peek().pos);
         }
-        const arg = this.parseAddSub(false, true);
+        this.enterDepth(tok.pos);
+        let arg: MathNode;
+        try {
+          arg = this.parseAddSub(false, true);
+        } finally {
+          this.exitDepth();
+        }
         const close = this.peek();
         if (close.type !== 'rparen') {
           throw new ParseError(`'${tok.name}(' için kapanış parantezi ')' bekleniyor.`, tok.pos);
@@ -343,7 +374,13 @@ class Parser {
       if (this.peek().type === 'rparen') {
         throw new ParseError('Parantez içi boş olamaz.', tok.pos);
       }
-      const inner = this.parseAddSub(false, true);
+      this.enterDepth(tok.pos);
+      let inner: MathNode;
+      try {
+        inner = this.parseAddSub(false, true);
+      } finally {
+        this.exitDepth();
+      }
       const close = this.peek();
       if (close.type !== 'rparen') {
         throw new ParseError("Kapanmamış parantez '('.", tok.pos);
@@ -354,7 +391,13 @@ class Parser {
 
     if (tok.type === 'bar') {
       this.consume();
-      const inner = this.parseAddSub(true, false);
+      this.enterDepth(tok.pos);
+      let inner: MathNode;
+      try {
+        inner = this.parseAddSub(true, false);
+      } finally {
+        this.exitDepth();
+      }
       const close = this.peek();
       if (close.type !== 'bar') {
         throw new ParseError("Kapanmamış mutlak değer çubuğu '|'.", tok.pos);
@@ -383,6 +426,13 @@ export function parseToAst(input: string): AstParseResult {
   const trimmed = input.trim();
   if (trimmed.length === 0) {
     return { ok: false, error: 'İfade boş olamaz.', position: 0 };
+  }
+  if (trimmed.length > MAX_EXPR_LENGTH) {
+    return {
+      ok: false,
+      error: `İfade en fazla ${MAX_EXPR_LENGTH} karakter olabilir.`,
+      position: MAX_EXPR_LENGTH,
+    };
   }
 
   try {

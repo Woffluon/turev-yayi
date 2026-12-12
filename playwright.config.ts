@@ -1,10 +1,14 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const SWIFTSHADER_WEBGL_ARGS = [
+const useSwiftShader = Boolean(process.env.CI) || process.env.PW_SWIFTSHADER === '1';
+
+const CHROMIUM_ARGS = [
   '--use-gl=angle',
-  '--use-angle=swiftshader',
+  useSwiftShader ? '--use-angle=swiftshader' : '--use-angle=d3d11',
   '--enable-webgl',
   '--ignore-gpu-blocklist',
+  '--num-raster-threads=2',
+  '--renderer-process-limit=1',
 ];
 
 export default defineConfig({
@@ -23,9 +27,7 @@ export default defineConfig({
     baseURL: 'http://localhost:4173',
     headless: true,
     trace: 'on-first-retry',
-    launchOptions: {
-      args: SWIFTSHADER_WEBGL_ARGS,
-    },
+    screenshot: 'only-on-failure',
   },
   projects: [
     {
@@ -34,8 +36,22 @@ export default defineConfig({
         ...devices['Desktop Chrome'],
         viewport: { width: 1920, height: 1080 },
         launchOptions: {
-          args: SWIFTSHADER_WEBGL_ARGS,
+          args: CHROMIUM_ARGS,
         },
+      },
+    },
+    {
+      name: 'firefox',
+      use: {
+        ...devices['Desktop Firefox'],
+        viewport: { width: 1920, height: 1080 },
+      },
+    },
+    {
+      name: 'webkit',
+      use: {
+        ...devices['Desktop Safari'],
+        viewport: { width: 1920, height: 1080 },
       },
     },
   ],

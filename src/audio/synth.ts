@@ -457,13 +457,15 @@ export function createSoundEngine(): Required<SoundEngine> {
 
       if (!motionLoop) return;
 
+      const safeSpeed = Number.isFinite(speed) ? speed : 0;
+      const safeSlope = Number.isFinite(slope) ? slope : 0;
       const now = audioCtx.currentTime;
       const isSlowMo = phase === 'slowmo_kink';
-      const normalizedSpeed = clamp(Math.abs(speed) / 2.6, 0.3, 2.2);
+      const normalizedSpeed = clamp(Math.abs(safeSpeed) / 2.6, 0.3, 2.2);
       const playbackRate = isSlowMo
         ? 0.38
         : clamp(0.68 + normalizedSpeed * 0.34, 0.65, 1.45);
-      const slopeLoad = slope > 0.3 ? clamp((slope - 0.3) * 0.15, 0, 0.35) : 0;
+      const slopeLoad = safeSlope > 0.3 ? clamp((safeSlope - 0.3) * 0.15, 0, 0.35) : 0;
 
       const spec = getArchetypeBaseFrequencies(archetype);
       const targetFilterHz = isSlowMo
@@ -487,7 +489,7 @@ export function createSoundEngine(): Required<SoundEngine> {
       setParamSmooth(motionLoop.filterNode.frequency, targetFilterHz, now, 0.06);
       setParamSmooth(motionLoop.gainNode.gain, targetGain, now, 0.06);
 
-      if (Math.abs(speed) > 0.15) {
+      if (Math.abs(safeSpeed) > 0.15) {
         const nowMs = Date.now();
         const clackIntervalMs = isSlowMo
           ? 1100

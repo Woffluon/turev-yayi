@@ -48,6 +48,7 @@ export function FormulaDisplay({
       displayMode: false,
       throwOnError: false,
       strict: 'ignore',
+      trust: false,
     });
   }, [leftExpr, pointZero, rightExpr, hideJoint, hiddenSide]);
 

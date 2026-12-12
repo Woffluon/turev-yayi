@@ -69,28 +69,33 @@ function emitSmokePuff(
   controller.emitPuff(chimneyX, chimneyY, 0, colorHex, 1);
 }
 
-function interpolateSamples(samples: readonly TrackSample[], x: number): SampleLookup {
+function interpolateSamplesInto(
+  samples: readonly TrackSample[],
+  x: number,
+  out: SampleLookup
+): void {
   if (samples.length === 0) {
-    return { y: NaN, dy: NaN, valid: false };
+    out.y = NaN;
+    out.dy = NaN;
+    out.valid = false;
+    return;
   }
 
   const first = samples[0];
   const last = samples[samples.length - 1];
 
   if (x <= first.x) {
-    return {
-      y: first.y,
-      dy: first.dy,
-      valid: Number.isFinite(first.y),
-    };
+    out.y = first.y;
+    out.dy = first.dy;
+    out.valid = Number.isFinite(first.y);
+    return;
   }
 
   if (x >= last.x) {
-    return {
-      y: last.y,
-      dy: last.dy,
-      valid: Number.isFinite(last.y),
-    };
+    out.y = last.y;
+    out.dy = last.dy;
+    out.valid = Number.isFinite(last.y);
+    return;
   }
 
   let lo = 0;
@@ -110,13 +115,22 @@ function interpolateSamples(samples: readonly TrackSample[], x: number): SampleL
   const bValid = Number.isFinite(b.y);
 
   if (!aValid && !bValid) {
-    return { y: NaN, dy: NaN, valid: false };
+    out.y = NaN;
+    out.dy = NaN;
+    out.valid = false;
+    return;
   }
   if (!aValid) {
-    return { y: b.y, dy: Number.isFinite(b.dy) ? b.dy : 0, valid: true };
+    out.y = b.y;
+    out.dy = Number.isFinite(b.dy) ? b.dy : 0;
+    out.valid = true;
+    return;
   }
   if (!bValid) {
-    return { y: a.y, dy: Number.isFinite(a.dy) ? a.dy : 0, valid: true };
+    out.y = a.y;
+    out.dy = Number.isFinite(a.dy) ? a.dy : 0;
+    out.valid = true;
+    return;
   }
 
   const span = b.x - a.x;
@@ -124,28 +138,35 @@ function interpolateSamples(samples: readonly TrackSample[], x: number): SampleL
   const y = a.y + (b.y - a.y) * t;
   const dyA = Number.isFinite(a.dy) ? a.dy : 0;
   const dyB = Number.isFinite(b.dy) ? b.dy : dyA;
-  const dy = dyA + (dyB - dyA) * t;
 
-  return { y, dy, valid: Number.isFinite(y) };
+  out.y = y;
+  out.dy = dyA + (dyB - dyA) * t;
+  out.valid = Number.isFinite(y);
 }
 
-function sampleTrackAt(analysis: TrackAnalysis, x: number): SampleLookup {
+function sampleTrackInto(analysis: TrackAnalysis, x: number, out: SampleLookup): void {
   if (x < 0) {
-    return interpolateSamples(analysis.leftSamples, x);
+    interpolateSamplesInto(analysis.leftSamples, x, out);
+    return;
   }
   if (x > 0) {
-    return interpolateSamples(analysis.rightSamples, x);
+    interpolateSamplesInto(analysis.rightSamples, x, out);
+    return;
   }
   if (analysis.pointZeroValue !== null) {
-    const dy =
+    out.y = analysis.pointZeroValue;
+    out.dy =
       analysis.derivRight.kind === 'finite'
         ? analysis.derivRight.value
         : analysis.derivLeft.kind === 'finite'
           ? analysis.derivLeft.value
           : 0;
-    return { y: analysis.pointZeroValue, dy, valid: true };
+    out.valid = true;
+    return;
   }
-  return { y: NaN, dy: NaN, valid: false };
+  out.y = NaN;
+  out.dy = NaN;
+  out.valid = false;
 }
 
 function hasAnyValidSample(samples: readonly TrackSample[]): boolean {
@@ -185,6 +206,8 @@ export function useSimulationLoop({
     degradeCooldown: 0,
     smokeTimer: 0,
     lastRunId: -1,
+    scratchSample: { y: 0, dy: 0, valid: false } as SampleLookup,
+    nextSample: { y: 0, dy: 0, valid: false } as SampleLookup,
   });
 
   useEffect(() => {
@@ -205,9 +228,12 @@ export function useSimulationLoop({
       state.smokeTimer = 0;
       particleControllerRef.current?.clear();
       soundEngine.stopMotionAudio?.();
-      const startSample = interpolateSamples(analysis.leftSamples, SCENE_DOMAIN.xMin);
-      const startY = startSample.valid ? startSample.y : 0;
-      const startDy = startSample.valid && Number.isFinite(startSample.dy) ? startSample.dy : 0;
+      interpolateSamplesInto(analysis.leftSamples, SCENE_DOMAIN.xMin, state.scratchSample);
+      const startY = state.scratchSample.valid ? state.scratchSample.y : 0;
+      const startDy =
+        state.scratchSample.valid && Number.isFinite(state.scratchSample.dy)
+          ? state.scratchSample.dy
+          : 0;
       sceneTelemetry.phase = 'idle';
       sceneTelemetry.x = SCENE_DOMAIN.xMin;
       sceneTelemetry.y = startY;
@@ -232,9 +258,12 @@ export function useSimulationLoop({
       state.smokeTimer = 0;
       state.leftHasTrack = hasAnyValidSample(analysis.leftSamples);
       particleControllerRef.current?.clear();
-      const startSample = interpolateSamples(analysis.leftSamples, SCENE_DOMAIN.xMin);
-      const startY = startSample.valid ? startSample.y : 0;
-      const startDy = startSample.valid && Number.isFinite(startSample.dy) ? startSample.dy : 0;
+      interpolateSamplesInto(analysis.leftSamples, SCENE_DOMAIN.xMin, state.scratchSample);
+      const startY = state.scratchSample.valid ? state.scratchSample.y : 0;
+      const startDy =
+        state.scratchSample.valid && Number.isFinite(state.scratchSample.dy)
+          ? state.scratchSample.dy
+          : 0;
       sceneTelemetry.phase = 'running';
       sceneTelemetry.x = SCENE_DOMAIN.xMin;
       sceneTelemetry.y = startY;
@@ -323,17 +352,17 @@ export function useSimulationLoop({
 
     if (phase === 'slowmo_kink') {
       if (sceneTelemetry.x < 0) {
-        const lookup = sampleTrackAt(analysis, sceneTelemetry.x);
-        const slope = lookup.valid ? lookup.dy : 0;
+        sampleTrackInto(analysis, sceneTelemetry.x, state.scratchSample);
+        const slope = state.scratchSample.valid ? state.scratchSample.dy : 0;
         const speed = BASE_SPEED * SLOWMO_CONFIG.timeScale;
         const effectiveSlope = Math.min(Math.abs(slope), 4);
         const dx = (speed * dt) / Math.sqrt(1 + effectiveSlope * effectiveSlope);
         sceneTelemetry.x = Math.min(0, sceneTelemetry.x + dx);
         sceneTelemetry.wheelAngleRad += dx / WHEEL_RADIUS;
-        const nextLookup = sampleTrackAt(analysis, sceneTelemetry.x);
-        if (nextLookup.valid) {
-          sceneTelemetry.y = nextLookup.y;
-          sceneTelemetry.dy = nextLookup.dy;
+        sampleTrackInto(analysis, sceneTelemetry.x, state.nextSample);
+        if (state.nextSample.valid) {
+          sceneTelemetry.y = state.nextSample.y;
+          sceneTelemetry.dy = state.nextSample.dy;
         }
         sceneTelemetry.speed = speed;
         sceneTelemetry.throttle = computeThrottle(speed, sceneTelemetry.dy, 'slowmo_kink');
@@ -424,7 +453,8 @@ export function useSimulationLoop({
       return;
     }
 
-    const currentSample = sampleTrackAt(analysis, sceneTelemetry.x);
+    const currentSample = state.scratchSample;
+    sampleTrackInto(analysis, sceneTelemetry.x, currentSample);
     const currentSlope =
       currentSample.valid && Number.isFinite(currentSample.dy) ? currentSample.dy : 0;
     const clampedForSpeed = Math.min(Math.abs(currentSlope), 4);
@@ -442,10 +472,10 @@ export function useSimulationLoop({
       state.slowMoTimer = 0;
       sceneTelemetry.x = nextX;
       sceneTelemetry.wheelAngleRad += dx / WHEEL_RADIUS;
-      const enterSample = sampleTrackAt(analysis, nextX);
-      if (enterSample.valid) {
-        sceneTelemetry.y = enterSample.y;
-        sceneTelemetry.dy = enterSample.dy;
+      sampleTrackInto(analysis, nextX, state.nextSample);
+      if (state.nextSample.valid) {
+        sceneTelemetry.y = state.nextSample.y;
+        sceneTelemetry.dy = state.nextSample.dy;
       }
       sceneTelemetry.speed = BASE_SPEED * SLOWMO_CONFIG.timeScale;
       sceneTelemetry.throttle = computeThrottle(
@@ -465,13 +495,16 @@ export function useSimulationLoop({
       return;
     }
 
+    const nextLookup = state.nextSample;
+    sampleTrackInto(analysis, nextX, nextLookup);
+
     // Asimptot süreksizliği (ör. 1/x): görsel sınırda balistik fırlama
     if (
       kind === 'asymptote_discontinuity' &&
       sceneTelemetry.x < 0 &&
       (nextX >= -0.14 ||
-        !sampleTrackAt(analysis, nextX).valid ||
-        Math.abs(sampleTrackAt(analysis, nextX).y) >= SCENE_DOMAIN.yRenderLimit - 0.1)
+        !nextLookup.valid ||
+        Math.abs(nextLookup.y) >= SCENE_DOMAIN.yRenderLimit - 0.1)
     ) {
       const launchY = clampRenderY(currentSample.valid ? currentSample.y : 0);
       const angle = Math.atan2(Math.max(-4, Math.min(4, currentSlope)), 1);
@@ -528,11 +561,11 @@ export function useSimulationLoop({
     }
 
     if (nextX >= SCENE_DOMAIN.xMax) {
-      const endSample = interpolateSamples(analysis.rightSamples, SCENE_DOMAIN.xMax);
+      interpolateSamplesInto(analysis.rightSamples, SCENE_DOMAIN.xMax, nextLookup);
       sceneTelemetry.wheelAngleRad += (SCENE_DOMAIN.xMax - sceneTelemetry.x) / WHEEL_RADIUS;
       sceneTelemetry.x = SCENE_DOMAIN.xMax;
-      sceneTelemetry.y = endSample.valid ? endSample.y : sceneTelemetry.y;
-      sceneTelemetry.dy = endSample.valid && Number.isFinite(endSample.dy) ? endSample.dy : 0;
+      sceneTelemetry.y = nextLookup.valid ? nextLookup.y : sceneTelemetry.y;
+      sceneTelemetry.dy = nextLookup.valid && Number.isFinite(nextLookup.dy) ? nextLookup.dy : 0;
       sceneTelemetry.speed = 0;
       sceneTelemetry.throttle = 0;
       soundEngine.playSuccessChime();
@@ -541,7 +574,6 @@ export function useSimulationLoop({
       return;
     }
 
-    const nextLookup = sampleTrackAt(analysis, nextX);
     if (!nextLookup.valid && kind !== 'differentiable') {
       const fallbackY = clampRenderY(currentSample.valid ? currentSample.y : 0);
       state.crashVisualY = fallbackY;

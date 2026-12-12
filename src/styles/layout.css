@@ -121,6 +121,29 @@ button {
   }
 }
 
+@media (max-width: 767px) {
+  .app-shell {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .app-header {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: var(--header-height);
+    padding: 8px 12px;
+    gap: 8px;
+  }
+
+  .app-workspace {
+    padding: 8px 12px;
+    gap: 10px;
+  }
+
+  .stage-pane {
+    min-height: 320px;
+  }
+}
+
 /* Industrial Railway interactive components & smartboard >= 44-48px touch targets */
 .btn-primary {
   display: inline-flex;

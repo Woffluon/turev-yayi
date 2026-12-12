@@ -20,24 +20,73 @@ export function MicroscopePanel() {
     height: 0,
     dpr: 1,
   });
+  const lastDrawnRef = useRef<{
+    analysis: typeof analysis | null;
+    hideJoint: boolean;
+    hoverX: number | null;
+    telX: number;
+    telPhase: string;
+    width: number;
+    height: number;
+    dpr: number;
+  }>({
+    analysis: null,
+    hideJoint: false,
+    hoverX: null,
+    telX: NaN,
+    telPhase: '',
+    width: 0,
+    height: 0,
+    dpr: 0,
+  });
 
   analysisRef.current = analysis;
   hideJointRef.current = hideJoint;
 
-  const drawFrame = useCallback(() => {
+  const drawFrame = useCallback((onlyIfDirty = false) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const { width, height, dpr } = sizeRef.current;
     if (width <= 0 || height <= 0) return;
 
+    const currentAnalysis = analysisRef.current;
+    const currentHideJoint = hideJointRef.current;
+    const currentHoverX = hoverXRef.current;
+    const currentTelX = sceneTelemetry.x;
+    const currentTelPhase = sceneTelemetry.phase;
+    const prev = lastDrawnRef.current;
+
+    if (
+      onlyIfDirty &&
+      prev.analysis === currentAnalysis &&
+      prev.hideJoint === currentHideJoint &&
+      prev.hoverX === currentHoverX &&
+      prev.telX === currentTelX &&
+      prev.telPhase === currentTelPhase &&
+      prev.width === width &&
+      prev.height === height &&
+      prev.dpr === dpr
+    ) {
+      return;
+    }
+
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
+    prev.analysis = currentAnalysis;
+    prev.hideJoint = currentHideJoint;
+    prev.hoverX = currentHoverX;
+    prev.telX = currentTelX;
+    prev.telPhase = currentTelPhase;
+    prev.width = width;
+    prev.height = height;
+    prev.dpr = dpr;
+
     renderMicroscopeCanvas(ctx, width, height, {
-      analysis: analysisRef.current,
+      analysis: currentAnalysis,
       telemetry: sceneTelemetry,
-      hideJoint: hideJointRef.current,
-      hoverX: hoverXRef.current,
+      hideJoint: currentHideJoint,
+      hoverX: currentHoverX,
       dpr,
     });
   }, []);
@@ -67,23 +116,34 @@ export function MicroscopePanel() {
     updateCanvasSize(initialRect.width, initialRect.height);
 
     let observer: ResizeObserver | null = null;
+    let resizeRafId = 0;
     if (typeof ResizeObserver !== 'undefined') {
       observer = new ResizeObserver((entries) => {
         const entry = entries[0];
         if (!entry) return;
-        updateCanvasSize(entry.contentRect.width, entry.contentRect.height);
+        const { width, height } = entry.contentRect;
+        if (resizeRafId) {
+          window.cancelAnimationFrame(resizeRafId);
+        }
+        resizeRafId = window.requestAnimationFrame(() => {
+          resizeRafId = 0;
+          updateCanvasSize(width, height);
+        });
       });
       observer.observe(wrap);
     }
 
     let rafId = 0;
     const tick = (): void => {
-      drawFrame();
+      drawFrame(true);
       rafId = window.requestAnimationFrame(tick);
     };
     rafId = window.requestAnimationFrame(tick);
 
     return () => {
+      if (resizeRafId) {
+        window.cancelAnimationFrame(resizeRafId);
+      }
       window.cancelAnimationFrame(rafId);
       observer?.disconnect();
     };

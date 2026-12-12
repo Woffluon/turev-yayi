@@ -91,26 +91,41 @@ function clampToRange(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
 }
 
-function computeSeriesBounds(
-  values: readonly number[],
-  extraFinite: readonly (number | null)[]
+function computeTrackBounds(
+  leftSamples: readonly TrackSample[],
+  rightSamples: readonly TrackSample[],
+  pick: 'y' | 'dy',
+  extra0: number | null,
+  extra1: number | null,
+  extra2: number | null
 ): YBounds {
   let min = Infinity;
   let max = -Infinity;
 
-  for (const raw of values) {
-    if (!Number.isFinite(raw)) continue;
-    const v = clampToRange(raw, -AUTO_SCALE_CLAMP, AUTO_SCALE_CLAMP);
-    if (v < min) min = v;
-    if (v > max) max = v;
-  }
+  const scanSamples = (samples: readonly TrackSample[]): void => {
+    for (let i = 0; i < samples.length; i++) {
+      const s = samples[i];
+      if (pick === 'y' && s.clamped) continue;
+      const raw = s[pick];
+      if (!Number.isFinite(raw)) continue;
+      const v = clampToRange(raw, -AUTO_SCALE_CLAMP, AUTO_SCALE_CLAMP);
+      if (v < min) min = v;
+      if (v > max) max = v;
+    }
+  };
 
-  for (const extra of extraFinite) {
-    if (extra === null || !Number.isFinite(extra)) continue;
+  const scanExtra = (extra: number | null): void => {
+    if (extra === null || !Number.isFinite(extra)) return;
     const v = clampToRange(extra, -AUTO_SCALE_CLAMP, AUTO_SCALE_CLAMP);
     if (v < min) min = v;
     if (v > max) max = v;
-  }
+  };
+
+  scanSamples(leftSamples);
+  scanSamples(rightSamples);
+  scanExtra(extra0);
+  scanExtra(extra1);
+  scanExtra(extra2);
 
   if (!Number.isFinite(min) || !Number.isFinite(max)) {
     return { min: -3, max: 3 };
@@ -851,24 +866,29 @@ function renderSyncChart(ctx: CanvasRenderingContext2D, params: ChartPlotParams)
       } else {
         const dL = analysis.derivLeft;
         const dR = analysis.derivRight;
-        const y1 =
-          dL.kind === 'finite'
-            ? toY(clampToRange(dL.value, yBounds.min, yBounds.max))
-            : boxY + topPad;
-        const y2 =
-          dR.kind === 'finite'
-            ? toY(clampToRange(dR.value, yBounds.min, yBounds.max))
-            : boxY + boxH - bottomPad;
+        const bothFinite = dL.kind === 'finite' && dR.kind === 'finite';
+        const hasJump = bothFinite && Math.abs(dL.value - dR.value) > 1e-4;
 
-        ctx.save();
-        ctx.strokeStyle = COLOR_DANGER;
-        ctx.lineWidth = 2;
-        ctx.setLineDash([3, 3]);
-        ctx.beginPath();
-        ctx.moveTo(zeroX, Math.min(y1, y2));
-        ctx.lineTo(zeroX, Math.max(y1, y2));
-        ctx.stroke();
-        ctx.restore();
+        if (!bothFinite || hasJump) {
+          const y1 =
+            dL.kind === 'finite'
+              ? toY(clampToRange(dL.value, yBounds.min, yBounds.max))
+              : boxY + topPad;
+          const y2 =
+            dR.kind === 'finite'
+              ? toY(clampToRange(dR.value, yBounds.min, yBounds.max))
+              : boxY + boxH - bottomPad;
+
+          ctx.save();
+          ctx.strokeStyle = COLOR_DANGER;
+          ctx.lineWidth = 2;
+          ctx.setLineDash([3, 3]);
+          ctx.beginPath();
+          ctx.moveTo(zeroX, Math.min(y1, y2));
+          ctx.lineTo(zeroX, Math.max(y1, y2));
+          ctx.stroke();
+          ctx.restore();
+        }
 
         if (dL.kind === 'finite') {
           drawCircleMarker(
@@ -881,7 +901,7 @@ function renderSyncChart(ctx: CanvasRenderingContext2D, params: ChartPlotParams)
             2
           );
         }
-        if (dR.kind === 'finite') {
+        if (dR.kind === 'finite' && (!bothFinite || hasJump)) {
           drawCircleMarker(
             ctx,
             zeroX,
@@ -897,11 +917,7 @@ function renderSyncChart(ctx: CanvasRenderingContext2D, params: ChartPlotParams)
         ctx.font = `600 10px ${FONT_FAMILY}`;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
-        ctx.fillText(
-          dL.kind === 'finite' && dR.kind === 'finite' ? "f' sıçrama" : "f' tanımsız",
-          zeroX + 6,
-          boxY + 7
-        );
+        ctx.fillText(hasJump ? "f' sıçrama" : "f' tanımsız", zeroX + 6, boxY + 7);
       }
     }
   }
@@ -1028,31 +1044,30 @@ export function renderMicroscopeCanvas(
 
   const { plotLeft, plotWidth } = getPlotLayoutMetrics(width);
 
-  const fBounds = computeSeriesBounds(
-    [
-      ...options.analysis.leftSamples.map((s) => (s.clamped ? NaN : s.y)),
-      ...options.analysis.rightSamples.map((s) => (s.clamped ? NaN : s.y)),
-    ],
-    options.hideJoint
-      ? []
-      : [
-          options.analysis.pointZeroValue,
-          options.analysis.limitLeft.kind === 'finite' ? options.analysis.limitLeft.value : null,
-          options.analysis.limitRight.kind === 'finite' ? options.analysis.limitRight.value : null,
-        ]
+  const fBounds = computeTrackBounds(
+    options.analysis.leftSamples,
+    options.analysis.rightSamples,
+    'y',
+    options.hideJoint ? null : options.analysis.pointZeroValue,
+    !options.hideJoint && options.analysis.limitLeft.kind === 'finite'
+      ? options.analysis.limitLeft.value
+      : null,
+    !options.hideJoint && options.analysis.limitRight.kind === 'finite'
+      ? options.analysis.limitRight.value
+      : null
   );
 
-  const fpBounds = computeSeriesBounds(
-    [
-      ...options.analysis.leftSamples.map((s) => s.dy),
-      ...options.analysis.rightSamples.map((s) => s.dy),
-    ],
-    options.hideJoint
-      ? []
-      : [
-          options.analysis.derivLeft.kind === 'finite' ? options.analysis.derivLeft.value : null,
-          options.analysis.derivRight.kind === 'finite' ? options.analysis.derivRight.value : null,
-        ]
+  const fpBounds = computeTrackBounds(
+    options.analysis.leftSamples,
+    options.analysis.rightSamples,
+    'dy',
+    !options.hideJoint && options.analysis.derivLeft.kind === 'finite'
+      ? options.analysis.derivLeft.value
+      : null,
+    !options.hideJoint && options.analysis.derivRight.kind === 'finite'
+      ? options.analysis.derivRight.value
+      : null,
+    null
   );
 
   renderSyncChart(ctx, {

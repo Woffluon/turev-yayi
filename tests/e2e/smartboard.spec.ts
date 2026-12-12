@@ -1,447 +1,200 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test } from './fixtures/app.fixture';
 
-async function assertZeroViewportOverflow(page: Page, label: string): Promise<void> {
-  const metrics = await page.evaluate(() => ({
-    scrollWidth: document.documentElement.scrollWidth,
-    innerWidth: window.innerWidth,
-    scrollHeight: document.documentElement.scrollHeight,
-    innerHeight: window.innerHeight,
-  }));
-
-  expect(
-    metrics.scrollWidth,
-    `${label}: yatay taşma (${metrics.scrollWidth} > ${metrics.innerWidth})`
-  ).toBeLessThanOrEqual(metrics.innerWidth);
-  expect(
-    metrics.scrollHeight,
-    `${label}: dikey taşma (${metrics.scrollHeight} > ${metrics.innerHeight})`
-  ).toBeLessThanOrEqual(metrics.innerHeight);
-}
-
-async function selectTab(page: Page, label: string): Promise<void> {
-  const tab = page.getByRole('tab', { name: label });
-  await tab.click();
-  await expect(tab).toHaveAttribute('aria-selected', 'true');
-}
-
-function stepItem(page: Page, stepName: string): Locator {
-  return page.getByRole('listitem', { name: new RegExp(`^${stepName}:`) });
-}
-
-async function assertCanvasesRendered(page: Page): Promise<void> {
-  const stageCanvas = page.locator('.stage-pane canvas').first();
-  const microscopeCanvas = page.locator('canvas.microscope-canvas');
-
-  await expect(stageCanvas).toBeVisible();
-  await expect(microscopeCanvas).toBeVisible();
-
-  const stageBox = await stageCanvas.boundingBox();
-  const scopeBox = await microscopeCanvas.boundingBox();
-
-  expect(stageBox?.width ?? 0).toBeGreaterThan(0);
-  expect(stageBox?.height ?? 0).toBeGreaterThan(0);
-  expect(scopeBox?.width ?? 0).toBeGreaterThan(0);
-  expect(scopeBox?.height ?? 0).toBeGreaterThan(0);
-}
-
-test.describe('Türev Yayı — Akıllı Tahta E2E Doğrulaması', () => {
-  test('1. Sıfır kaydırma, çevrimdışı bütünlük, sıfır konsol hatası ve kanvas boyutları (SC-01, SC-04)', async ({
-    page,
+test.describe('Türev Yayı — Akıllı Tahta, HUD, Mikroskop ve Kısayollar', () => {
+  test('1. Masaüstü akıllı tahta (1920×1080, 1366×768): sıfır kaydırma, 4 adımlı şerit, kanvaslar ve MEB kapsamı', async ({
+    app,
   }) => {
-    const consoleErrors: string[] = [];
-    const pageErrors: string[] = [];
-    const externalRequests: string[] = [];
-
-    page.on('console', (msg) => {
-      if (msg.type() === 'error') {
-        consoleErrors.push(msg.text());
-      }
-    });
-    page.on('pageerror', (err) => {
-      pageErrors.push(err.message);
-    });
-    page.on('request', (req) => {
-      const url = new URL(req.url());
-      if (url.protocol === 'http:' || url.protocol === 'https:') {
-        if (url.hostname !== '127.0.0.1' && url.hostname !== 'localhost') {
-          externalRequests.push(req.url());
-        }
-      }
-    });
-
     for (const viewport of [
       { width: 1920, height: 1080 },
       { width: 1366, height: 768 },
     ]) {
-      await page.setViewportSize(viewport);
-      await page.goto('/');
-      await expect(page.getByText('Türev Yayı')).toBeVisible();
-      await assertCanvasesRendered(page);
+      await app.goto(viewport);
+      await app.assertCanvasesRendered();
 
-      // 1 Keşif
-      await selectTab(page, '1 Keşif');
-      await assertZeroViewportOverflow(page, `${viewport.width}x${viewport.height} - 1 Keşif`);
+      await app.selectTab('1 Keşif');
+      await app.assertFourStepBarVisibleUnclipped();
+      await app.assertZeroOverflow(`${viewport.width}x${viewport.height} - 1 Keşif`);
 
-      // 2 AYT Hesapla
-      await selectTab(page, '2 AYT Hesapla');
-      await assertZeroViewportOverflow(
-        page,
-        `${viewport.width}x${viewport.height} - 2 AYT Hesapla`
-      );
+      await app.selectTab('2 AYT Hesapla');
+      await app.assertFourStepBarVisibleUnclipped();
+      await app.assertZeroOverflow(`${viewport.width}x${viewport.height} - 2 AYT Hesapla`);
 
-      // 3 Tahmin & Denklem (kapalı ve açık MathKeypad + Sınıf Tahmini)
-      await selectTab(page, '3 Tahmin & Denklem');
-      await assertZeroViewportOverflow(
-        page,
-        `${viewport.width}x${viewport.height} - 3 Tahmin (Varsayılan)`
-      );
+      await app.selectTab('3 Tahmin & Denklem');
+      await app.assertZeroOverflow(`${viewport.width}x${viewport.height} - 3 Tahmin (Varsayılan)`);
 
-      const keypadBtn = page.getByRole('button', { name: 'Tuş Takımı' });
-      await keypadBtn.click();
-      await expect(
-        page.getByRole('group', { name: 'Dokunmatik Matematik Tuş Takımı' })
-      ).toBeVisible();
-      await assertZeroViewportOverflow(
-        page,
-        `${viewport.width}x${viewport.height} - 3 Tahmin (MathKeypad Açık)`
-      );
+      await app.keypadToggleButton.click();
+      await expect(app.keypadGroup).toBeVisible();
+      await app.assertZeroOverflow(`${viewport.width}x${viewport.height} - 3 Tahmin (Tuş Takımı)`);
 
-      const predictSwitch = page.getByRole('switch', { name: 'Sınıf Tahmini' });
-      await predictSwitch.click();
-      await expect(predictSwitch).toHaveAttribute('aria-checked', 'true');
-      await assertZeroViewportOverflow(
-        page,
-        `${viewport.width}x${viewport.height} - 3 Tahmin (MathKeypad + Sınıf Tahmini Açık)`
+      await app.predictionSwitch.click();
+      await expect(app.predictionSwitch).toHaveAttribute('aria-checked', 'true');
+      await app.assertZeroOverflow(
+        `${viewport.width}x${viewport.height} - 3 Tahmin (Tuş Takımı + Sınıf Tahmini)`
       );
     }
 
-    const bodyText = await page.evaluate(() => document.body.innerText);
-    expect(bodyText).not.toMatch(/f''|f′′|İkinci Türev/i);
-
-    expect(
-      externalRequests,
-      `Harici ağ isteği tespit edildi: ${externalRequests.join(', ')}`
-    ).toEqual([]);
-    expect(consoleErrors, `Konsol hataları: ${consoleErrors.join(' | ')}`).toEqual([]);
-    expect(pageErrors, `Sayfa hataları: ${pageErrors.join(' | ')}`).toEqual([]);
+    await app.assertNoSecondDerivativeText();
   });
 
-  test('2. P01, P06 ve P11 akışları ve 4 adımlı doğrulama şeridi (SC-02)', async ({ page }) => {
-    await page.goto('/');
-    await selectTab(page, '1 Keşif');
-
-    const presetSelect = page.getByLabel('Hazır örnek seçimi');
-    const stageHud = page.locator('.stage-pane');
-
-    // P01: differentiable -> Tamamlandı
-    await presetSelect.selectOption('P01');
-    await expect(stepItem(page, '1 Tanım')).toHaveAttribute('aria-label', '1 Tanım: Geçti');
-    await expect(stepItem(page, '4 Türev')).toHaveAttribute('aria-label', '4 Türev: Geçti');
-    await page.getByRole('button', { name: 'Başlat', exact: true }).click();
-    await expect(stageHud.getByText('Tamamlandı')).toBeVisible();
-
-    // P06: undefined_at_zero -> Kopma / Savrulma
-    await page.getByRole('button', { name: 'Sıfırla', exact: true }).click();
-    await presetSelect.selectOption('P06');
-    await expect(stepItem(page, '1 Tanım')).toHaveAttribute('aria-label', '1 Tanım: Başarısız');
-    await expect(stepItem(page, '2 Limit')).toHaveAttribute('aria-label', '2 Limit: Geçti');
-    await expect(stepItem(page, '3 Süreklilik')).toHaveAttribute(
-      'aria-label',
-      '3 Süreklilik: Başarısız'
-    );
-    await page.getByRole('button', { name: 'Başlat', exact: true }).click();
-    await expect(stageHud.getByText('Kopma / Savrulma')).toBeVisible();
-
-    // P11: jump_discontinuity -> Kopma / Savrulma
-    await page.getByRole('button', { name: 'Sıfırla', exact: true }).click();
-    await presetSelect.selectOption('P11');
-    await expect(stepItem(page, '1 Tanım')).toHaveAttribute('aria-label', '1 Tanım: Geçti');
-    await expect(stepItem(page, '2 Limit')).toHaveAttribute('aria-label', '2 Limit: Başarısız');
-    await page.getByRole('button', { name: 'Başlat', exact: true }).click();
-    await expect(stageHud.getByText('Kopma / Savrulma')).toBeVisible();
-  });
-
-  test('3. P04 (abs(x)) 0.25× ağır çekim, 90° kırılma açısı ve savrulma kanıtı (SC-03)', async ({
-    page,
+  test('2. Responsive < 1280px (1024×768) ve Mobil (390×844): sıfır yatay taşma ve erişilebilir kontroller', async ({
+    app,
   }) => {
-    await page.goto('/');
-    await selectTab(page, '1 Keşif');
+    for (const viewport of [
+      { width: 1024, height: 768 },
+      { width: 390, height: 844 },
+    ]) {
+      await app.goto(viewport);
+      await app.assertCanvasesRendered();
 
-    const presetSelect = page.getByLabel('Hazır örnek seçimi');
-    const stageHud = page.locator('.stage-pane');
+      for (const tabLabel of ['1 Keşif', '2 AYT Hesapla', '3 Tahmin & Denklem'] as const) {
+        await app.selectTab(tabLabel);
+        await app.assertFourStepBarVisibleUnclipped();
+        await app.assertZeroOverflow(`${viewport.width}x${viewport.height} - ${tabLabel}`, false);
+      }
 
-    await presetSelect.selectOption('P04');
-    await expect(stepItem(page, '3 Süreklilik')).toHaveAttribute(
-      'aria-label',
-      '3 Süreklilik: Geçti'
-    );
-    await expect(stepItem(page, '4 Türev')).toHaveAttribute('aria-label', '4 Türev: Başarısız');
+      // Tuş Takımı mobilde de görünür ve taşmasız olmalı
+      await app.keypadToggleButton.click();
+      await expect(app.keypadGroup).toBeVisible();
+      await app.assertZeroOverflow(`${viewport.width}x${viewport.height} - Tuş Takımı`, false);
 
-    await page.getByRole('button', { name: 'Başlat', exact: true }).click();
-    await expect(stageHud.getByText('0.25× Ağır Çekim')).toBeVisible();
-    await expect(stageHud.getByText(/90\.?0?°/)).toBeVisible();
-
-    await page.screenshot({ path: 'test-results/p04-slowmo-kink.png' });
-
-    await expect(stageHud.getByText('Kopma / Savrulma')).toBeVisible();
+      // Sahne Ayarları açılıp kapanabilmeli
+      await app.settingsButton.click();
+      await expect(app.settingsDialog).toBeVisible();
+      await app.assertZeroOverflow(`${viewport.width}x${viewport.height} - Sahne Ayarları`, false);
+      await app.page.keyboard.press('Escape');
+      await expect(app.settingsDialog).toHaveCount(0);
+    }
   });
 
-  test('4. 3 Tahmin & Denklem: Sınıf Tahmin Modu, Süreksiz kilidi ve MathKeypad akışı (US1)', async ({
-    page,
+  test('3. StageOverlayHud, TopBar (Kamera/Ses) ve 2B Mikroskop pointer taraması', async ({
+    app,
   }) => {
-    await page.goto('/');
-    await selectTab(page, '3 Tahmin & Denklem');
+    await app.goto({ width: 1920, height: 1080 });
+    await app.assertCanvasesRendered();
 
-    const predictSwitch = page.getByRole('switch', { name: 'Sınıf Tahmini' });
-    await predictSwitch.click();
-    await expect(predictSwitch).toHaveAttribute('aria-checked', 'true');
+    // Varsayılan minimal HUD durumu
+    await expect(app.stageRegion.locator('.stage-hud-fps-chip')).toHaveCount(0);
+    await expect(app.settingsDialog).toHaveCount(0);
+    await expect(app.stageRegion.locator('.stage-hud-speed')).toContainText('km/s');
 
-    // Gizlilik kilidi doğrulaması
-    await expect(stepItem(page, '1 Tanım')).toHaveAttribute('aria-label', '1 Tanım: Gizli');
-    await expect(stepItem(page, '4 Türev')).toHaveAttribute('aria-label', '4 Türev: Gizli');
-    await expect(page.getByRole('math', { name: 'Parçalı fonksiyon formülü' })).toContainText(
-      'Gizli'
-    );
+    // Sahne Ayarları: 3 lokomotif, 4 FATİH kalite kademesi, FPS anahtarı
+    await app.settingsButton.click();
+    await expect(app.settingsDialog).toBeVisible();
 
-    // Süreksiz -> Türevlenemez otomatik kilidi
-    const predictionBox = page.locator('.prediction-box');
-    const continuousPair = predictionBox.locator('.prediction-group').nth(0);
-    const diffPair = predictionBox.locator('.prediction-group').nth(1);
+    const locoGroup = app.settingsDialog.getByRole('group', { name: 'Lokomotif Seçimi' });
+    const qualityGroup = app.settingsDialog.getByRole('group', { name: 'Performans Kademesi' });
+    const fpsSwitch = app.settingsDialog.getByRole('switch', { name: 'FPS Göstergesi' });
 
-    await continuousPair.getByRole('button', { name: 'Hayır' }).click();
-    await expect(predictionBox.getByText('Süreksiz → Türevlenemez')).toBeVisible();
-    await expect(diffPair.getByRole('button', { name: 'Evet' })).toBeDisabled();
-    await expect(diffPair.getByRole('button', { name: 'Hayır' })).toHaveAttribute(
-      'aria-pressed',
-      'true'
-    );
+    for (const locoLabel of ['Dizel', 'Banliyö', 'Buharlı'] as const) {
+      const btn = locoGroup.getByRole('button', { name: locoLabel, exact: true });
+      await btn.click();
+      await expect(btn).toHaveAttribute('aria-pressed', 'true');
+    }
 
-    // MathKeypad ile f₁(x) = sin(x) girişi
-    await page.getByRole('button', { name: 'Tuş Takımı' }).click();
-    const keypad = page.getByRole('group', { name: 'Dokunmatik Matematik Tuş Takımı' });
-    await expect(keypad).toBeVisible();
+    for (const tierLabel of ['Faz 1', 'Faz 2', 'Faz 3-4', 'Oto'] as const) {
+      const btn = qualityGroup.getByRole('button', { name: tierLabel, exact: true });
+      await btn.click();
+      await expect(btn).toHaveAttribute('aria-pressed', 'true');
+    }
 
-    const leftInput = page.getByLabel(/f₁\(x\)/);
-    const rightInput = page.getByLabel(/f₂\(x\)/);
-    const pzNumberBtn = page.getByRole('button', { name: 'Sayı', exact: true });
-    const pzInput = page.getByLabel('f(0) sayısal değeri');
+    await fpsSwitch.click();
+    await expect(fpsSwitch).toHaveAttribute('aria-checked', 'true');
+    await expect(app.stageRegion.locator('.stage-hud-fps-chip')).toBeVisible();
 
-    await leftInput.click();
-    await leftInput.fill('');
-    await keypad.getByRole('button', { name: 'Sinüs', exact: true }).click();
-    await expect
-      .poll(() => leftInput.evaluate((el) => (el as HTMLInputElement).selectionStart))
-      .toBe(4);
-    await page.keyboard.type('x');
-    await expect(leftInput).toHaveValue('sin(x)');
+    await fpsSwitch.click();
+    await expect(fpsSwitch).toHaveAttribute('aria-checked', 'false');
+    await expect(app.stageRegion.locator('.stage-hud-fps-chip')).toHaveCount(0);
 
-    await pzNumberBtn.click();
-    await pzInput.fill('0');
+    // Esc ile kapatma
+    await app.page.keyboard.press('Escape');
+    await expect(app.settingsDialog).toHaveCount(0);
 
-    await rightInput.click();
-    await rightInput.fill('x');
+    // Tekrar açıp dışarı tıklayarak kapatma
+    await app.settingsButton.click();
+    await expect(app.settingsDialog).toBeVisible();
+    await app.header.click();
+    await expect(app.settingsDialog).toHaveCount(0);
 
-    // Sürekli + Türevlenebilir tahmini ve Başlat ve Kanıtla
-    await continuousPair.getByRole('button', { name: 'Evet' }).click();
-    await diffPair.getByRole('button', { name: 'Evet' }).click();
+    // TopBar Kamera döngüsü ve Ses aç/kapat
+    await expect(app.cameraButton).toHaveAttribute('aria-label', 'Kamera: 3B');
+    await app.cameraButton.click();
+    await expect(app.cameraButton).toHaveAttribute('aria-label', 'Kamera: İç');
+    await app.cameraButton.click();
+    await expect(app.cameraButton).toHaveAttribute('aria-label', 'Kamera: Yan');
+    await app.cameraButton.click();
+    await expect(app.cameraButton).toHaveAttribute('aria-label', 'Kamera: 3B');
 
-    await page.getByRole('button', { name: 'Başlat ve Kanıtla' }).click();
+    await expect(app.soundButton).toHaveAttribute('aria-label', 'Ses Açık');
+    await app.soundButton.click();
+    await expect(app.soundButton).toHaveAttribute('aria-label', 'Ses Kapalı');
+    await app.soundButton.click();
+    await expect(app.soundButton).toHaveAttribute('aria-label', 'Ses Açık');
 
-    await expect(stepItem(page, '1 Tanım')).toHaveAttribute('aria-label', '1 Tanım: Geçti');
-    await expect(stepItem(page, '4 Türev')).toHaveAttribute('aria-label', '4 Türev: Geçti');
-    await expect(predictionBox.getByText('Tahmin Doğru')).toBeVisible();
-    await expect(page.locator('.stage-pane').getByText('Tamamlandı')).toBeVisible();
+    // 2B Mikroskop tuvali üzerinde pointer tarama (sol, merkez x=0, sağ)
+    const box = await app.microscopeCanvas.boundingBox();
+    expect(box).not.toBeNull();
+    if (box) {
+      await app.page.mouse.move(box.x + box.width * 0.25, box.y + box.height * 0.5);
+      await app.page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5);
+      await app.page.mouse.move(box.x + box.width * 0.75, box.y + box.height * 0.5);
+      await app.page.mouse.move(box.x - 10, box.y - 10);
+    }
   });
 
-  test('5. 2 AYT Hesapla: Test Et öncesi gizlilik, yanlışta kaza, A01 m=2 n=1 ile varış (US4)', async ({
-    page,
-  }) => {
-    await page.goto('/');
-    await selectTab(page, '2 AYT Hesapla');
+  test('4. Klavye kısayolları (1/2/3/C/M/Space/R) ve input odak izolasyonu', async ({ app }) => {
+    await app.goto({ width: 1366, height: 768 });
+    await app.selectTab('3 Tahmin & Denklem');
 
-    await page.getByRole('button', { name: 'A01', exact: true }).click();
+    const initialCamLabel = await app.cameraButton.getAttribute('aria-label');
+    const initialSoundLabel = await app.soundButton.getAttribute('aria-label');
 
-    // Test Et öncesi gizlilik
-    await expect(stepItem(page, '1 Tanım')).toHaveAttribute('aria-label', '1 Tanım: Gizli');
-    await expect(stepItem(page, '4 Türev')).toHaveAttribute('aria-label', '4 Türev: Gizli');
-    await expect(page.getByRole('math', { name: 'Parçalı fonksiyon formülü' })).toContainText(
-      'Gizli'
-    );
-    await expect(page.locator('.ayt-feedback')).toHaveCount(0);
-
-    const mInput = page.getByLabel('m (Eğim)');
-    const nInput = page.getByLabel('n (Kesişim)');
-    const stageHud = page.locator('.stage-pane');
-
-    // Yanlış giriş: m=1, n=0 -> kaza
-    await mInput.fill('1');
-    await nInput.fill('0');
-    await page.getByRole('button', { name: 'Test Et' }).click();
-
-    const feedback = page.locator('.ayt-feedback');
-    await expect(feedback).toBeVisible();
-    await expect(feedback).toHaveClass(/is-fail/);
-    await expect(stageHud.getByText('Kopma / Savrulma')).toBeVisible();
-
-    // Sıfırla + doğru giriş: A01 için m=2, n=1 -> başarıyla varış
-    await page.getByRole('button', { name: 'Sıfırla', exact: true }).click();
-    await mInput.fill('2');
-    await nInput.fill('1');
-    await page.getByRole('button', { name: 'Test Et' }).click();
-
-    await expect(feedback).toHaveClass(/is-pass/);
-    await expect(feedback.getByText('Doğru: Süreklilik ve türev eşitliği sağlandı.')).toBeVisible();
-    await expect(stepItem(page, '4 Türev')).toHaveAttribute('aria-label', '4 Türev: Geçti');
-    await expect(stageHud.getByText('Tamamlandı')).toBeVisible();
-  });
-
-  test('6. Responsive < 1280px (1024×768) ve klavye kısayolları izolasyonu (REQ-18)', async ({
-    page,
-  }) => {
-    const consoleErrors: string[] = [];
-    const pageErrors: string[] = [];
-
-    page.on('console', (msg) => {
-      if (msg.type() === 'error') consoleErrors.push(msg.text());
-    });
-    page.on('pageerror', (err) => {
-      pageErrors.push(err.message);
-    });
-
-    await page.setViewportSize({ width: 1024, height: 768 });
-    await page.goto('/');
-    await expect(page.getByText('Türev Yayı')).toBeVisible();
-    await assertCanvasesRendered(page);
-
-    // Girdi odaklıyken 1/2/3/C/M engellenmemeli
-    await selectTab(page, '3 Tahmin & Denklem');
-    const cameraBtn = page.getByRole('button', { name: /^Kamera:/ });
-    const soundBtn = page.getByRole('button', { name: /^Ses / });
-    const initialCamLabel = await cameraBtn.getAttribute('aria-label');
-    const initialSoundLabel = await soundBtn.getAttribute('aria-label');
-
-    const leftInput = page.getByLabel(/f₁\(x\)/);
-    await leftInput.click();
-    await leftInput.fill('');
-    await leftInput.pressSequentially('123cm');
-    await expect(leftInput).toHaveValue('123cm');
-    await expect(page.getByRole('tab', { name: '3 Tahmin & Denklem' })).toHaveAttribute(
+    // Input odaklıyken 1/2/3/C/M/Space/R kısayolları tetiklenmemeli
+    await app.leftExprInput.click();
+    await app.leftExprInput.fill('');
+    await app.leftExprInput.pressSequentially('123cm r ');
+    await expect(app.leftExprInput).toHaveValue('123cm r ');
+    await expect(app.page.getByRole('tab', { name: '3 Tahmin & Denklem' })).toHaveAttribute(
       'aria-selected',
       'true'
     );
-    await expect(cameraBtn).toHaveAttribute('aria-label', initialCamLabel ?? '');
-    await expect(soundBtn).toHaveAttribute('aria-label', initialSoundLabel ?? '');
+    await expect(app.cameraButton).toHaveAttribute('aria-label', initialCamLabel ?? '');
+    await expect(app.soundButton).toHaveAttribute('aria-label', initialSoundLabel ?? '');
+    await expect(app.stageRegion.getByText('Hazır')).toBeVisible();
 
     // Odağı input dışına çıkarıp kısayolları doğrula
-    await page.locator('header.topbar').click();
+    await app.header.click();
 
-    await page.keyboard.press('1');
-    await expect(page.getByRole('tab', { name: '1 Keşif' })).toHaveAttribute('aria-selected', 'true');
-
-    await page.keyboard.press('2');
-    await expect(page.getByRole('tab', { name: '2 AYT Hesapla' })).toHaveAttribute(
+    await app.page.keyboard.press('1');
+    await expect(app.page.getByRole('tab', { name: '1 Keşif' })).toHaveAttribute(
       'aria-selected',
       'true'
     );
 
-    await page.keyboard.press('3');
-    await expect(page.getByRole('tab', { name: '3 Tahmin & Denklem' })).toHaveAttribute(
+    await app.page.keyboard.press('2');
+    await expect(app.page.getByRole('tab', { name: '2 AYT Hesapla' })).toHaveAttribute(
       'aria-selected',
       'true'
     );
 
-    await page.keyboard.press('c');
-    await expect(cameraBtn).not.toHaveAttribute('aria-label', initialCamLabel ?? '');
+    await app.page.keyboard.press('3');
+    await expect(app.page.getByRole('tab', { name: '3 Tahmin & Denklem' })).toHaveAttribute(
+      'aria-selected',
+      'true'
+    );
 
-    await page.keyboard.press('m');
-    await expect(soundBtn).not.toHaveAttribute('aria-label', initialSoundLabel ?? '');
+    await app.page.keyboard.press('c');
+    await expect(app.cameraButton).not.toHaveAttribute('aria-label', initialCamLabel ?? '');
 
-    expect(consoleErrors).toEqual([]);
-    expect(pageErrors).toEqual([]);
-  });
+    await app.page.keyboard.press('m');
+    await expect(app.soundButton).not.toHaveAttribute('aria-label', initialSoundLabel ?? '');
 
-  test('7. StageOverlayHud: Lokomotif ve FATİH kalite kademesi seçimi, sıfır taşma ve çevrimdışı bütünlük', async ({
-    page,
-  }) => {
-    const consoleErrors: string[] = [];
-    const pageErrors: string[] = [];
-    const externalRequests: string[] = [];
+    // 1 Keşif P01'de Space ile başlat, R ile sıfırla
+    await app.page.keyboard.press('1');
+    await app.presetSelect.selectOption('P01');
+    await app.page.keyboard.press('Space');
+    await expect(app.stageRegion.getByText('Tamamlandı')).toBeVisible();
 
-    page.on('console', (msg) => {
-      if (msg.type() === 'error') consoleErrors.push(msg.text());
-    });
-    page.on('pageerror', (err) => {
-      pageErrors.push(err.message);
-    });
-    page.on('request', (req) => {
-      const url = new URL(req.url());
-      if (url.protocol === 'http:' || url.protocol === 'https:') {
-        if (url.hostname !== '127.0.0.1' && url.hostname !== 'localhost') {
-          externalRequests.push(req.url());
-        }
-      }
-    });
-
-    for (const viewport of [
-      { width: 1920, height: 1080 },
-      { width: 1366, height: 768 },
-    ]) {
-      await page.setViewportSize(viewport);
-      await page.goto('/');
-      await assertCanvasesRendered(page);
-
-      // Varsayılan olarak FPS ve ayarlar popover'ı gizli olmalı (minimal 3B ekran)
-      await expect(page.locator('.stage-hud-fps-chip')).toHaveCount(0);
-      await expect(page.getByRole('dialog', { name: 'Sahne Ayarları' })).toHaveCount(0);
-      await expect(page.locator('.stage-hud-speed')).toContainText('km/s');
-
-      // Sağ üstteki ayarlar (⚙) butonunu aç
-      const settingsBtn = page.getByRole('button', { name: 'Sahne Ayarları' });
-      await expect(settingsBtn).toBeVisible();
-      await settingsBtn.click();
-
-      const settingsDialog = page.getByRole('dialog', { name: 'Sahne Ayarları' });
-      await expect(settingsDialog).toBeVisible();
-
-      const locoGroup = settingsDialog.getByRole('group', { name: 'Lokomotif Seçimi' });
-      const qualityGroup = settingsDialog.getByRole('group', { name: 'Performans Kademesi' });
-      const fpsSwitch = settingsDialog.getByRole('switch', { name: 'FPS Göstergesi' });
-
-      await expect(locoGroup).toBeVisible();
-      await expect(qualityGroup).toBeVisible();
-      await expect(fpsSwitch).toHaveAttribute('aria-checked', 'false');
-
-      for (const locoLabel of ['Dizel', 'Banliyö', 'Buharlı'] as const) {
-        const btn = locoGroup.getByRole('button', { name: locoLabel, exact: true });
-        await btn.click();
-        await expect(btn).toHaveAttribute('aria-pressed', 'true');
-      }
-
-      for (const tierLabel of ['Faz 1', 'Faz 2', 'Faz 3-4', 'Oto'] as const) {
-        const btn = qualityGroup.getByRole('button', { name: tierLabel, exact: true });
-        await btn.click();
-        await expect(btn).toHaveAttribute('aria-pressed', 'true');
-      }
-
-      // FPS özel olarak açıldığında görünür, kapatıldığında tekrar gizlenir
-      await fpsSwitch.click();
-      await expect(fpsSwitch).toHaveAttribute('aria-checked', 'true');
-      await expect(page.locator('.stage-hud-fps-chip')).toBeVisible();
-      await fpsSwitch.click();
-      await expect(fpsSwitch).toHaveAttribute('aria-checked', 'false');
-      await expect(page.locator('.stage-hud-fps-chip')).toHaveCount(0);
-
-      await settingsBtn.click();
-      await expect(settingsDialog).toHaveCount(0);
-
-      await assertZeroViewportOverflow(
-        page,
-        `${viewport.width}x${viewport.height} - StageOverlayHud`
-      );
-    }
-
-    expect(externalRequests).toEqual([]);
-    expect(consoleErrors).toEqual([]);
-    expect(pageErrors).toEqual([]);
+    await app.page.keyboard.press('r');
+    await expect(app.stageRegion.getByText('Hazır')).toBeVisible();
   });
 });

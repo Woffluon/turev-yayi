@@ -184,4 +184,50 @@ describe('renderer', () => {
     expect(texts).toContain('f(0) tanımsız');
     expect(texts).toContain('Tanımsız');
   });
+
+  it("renders f' tanımsız (not f' sıçrama) for removable discontinuity P06 when one-sided derivatives are finite and equal", () => {
+    const analysis = analyzePiecewise({
+      leftExpr: '(x^2 - x)/x',
+      pointZero: { kind: 'undefined' },
+      rightExpr: '(x^2 - x)/x',
+    });
+    const { ctx, texts } = createMockContext();
+
+    renderMicroscopeCanvas(ctx, 560, 420, {
+      analysis,
+      telemetry: baseTelemetry,
+      hideJoint: false,
+      hoverX: null,
+      dpr: 1,
+    });
+
+    expect(texts).toContain("f' tanımsız");
+    expect(texts).not.toContain("f' sıçrama");
+  });
+
+  it('does not allocate per-frame mapped sample arrays during renderMicroscopeCanvas', () => {
+    const analysis = analyzePiecewise({
+      leftExpr: 'x^2',
+      pointZero: { kind: 'defined', value: 0 },
+      rightExpr: 'x^2',
+    });
+    const { ctx } = createMockContext();
+    const mapSpy = vi.spyOn(Array.prototype, 'map');
+    let mapCallsDuringRender = 0;
+
+    try {
+      renderMicroscopeCanvas(ctx, 560, 420, {
+        analysis,
+        telemetry: baseTelemetry,
+        hideJoint: false,
+        hoverX: null,
+        dpr: 1,
+      });
+      mapCallsDuringRender = mapSpy.mock.calls.length;
+    } finally {
+      mapSpy.mockRestore();
+    }
+
+    expect(mapCallsDuringRender).toBe(0);
+  });
 });

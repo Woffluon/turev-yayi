@@ -132,12 +132,13 @@ export function useHotkeys(): void {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
       const state = useAppStore.getState();
+      const hasValidAnalysis = state.analysis.valid && state.errorMessage === null;
       const canStart =
         state.activeTab === 'tahmin' && state.prediction.enabled
           ? state.prediction.predictedContinuous !== null &&
             state.prediction.predictedDifferentiable !== null &&
-            state.analysis.valid
-          : state.analysis.valid;
+            hasValidAnalysis
+          : hasValidAnalysis;
 
       handleHotkeyKeyDown(
         event,

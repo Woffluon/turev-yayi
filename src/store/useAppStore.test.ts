@@ -66,6 +66,32 @@ describe('useAppStore (RAM-only Zustand store)', () => {
     expect(sessionMock.clear).not.toHaveBeenCalled();
   });
 
+  it('0 document.cookie okuma/yazma çağrısı yapar', () => {
+    const cookieGet = vi.fn(() => '');
+    const cookieSet = vi.fn();
+    const docMock = {};
+    Object.defineProperty(docMock, 'cookie', {
+      get: cookieGet,
+      set: cookieSet,
+      configurable: true,
+    });
+    vi.stubGlobal('document', docMock);
+
+    const store = useAppStore.getState();
+    store.selectPreset('P01');
+    store.setActiveTab('ayt');
+    store.setAytParam('m', 2);
+    store.testAytSolution();
+    store.setActiveTab('tahmin');
+    store.setPredictionEnabled(true);
+    store.setPredictionContinuous(false);
+    store.startSimulation();
+    store.resetSimulation();
+
+    expect(cookieGet).not.toHaveBeenCalled();
+    expect(cookieSet).not.toHaveBeenCalled();
+  });
+
   it('REQ-04: Süreksiz seçildiğinde Türevlenemez otomatik kilitlenir', () => {
     const store = useAppStore.getState();
     store.setActiveTab('tahmin');
@@ -225,5 +251,58 @@ describe('useAppStore (RAM-only Zustand store)', () => {
     expect(sceneTelemetry.wheelAngleRad).toBe(0);
     expect(sceneTelemetry.throttle).toBe(0);
     expect(sceneTelemetry.effectiveFps).toBe(48);
+  });
+
+  it('ardışık startSimulation / resetSimulation çağrılarında runId ve telemetriyi tutarlı yönetir', () => {
+    const startRunId = useAppStore.getState().simulationRunId;
+    useAppStore.getState().startSimulation();
+    expect(useAppStore.getState().simulationPhase).toBe('running');
+    expect(useAppStore.getState().simulationRunId).toBe(startRunId + 1);
+
+    // Çalışırken yeniden başlatma runId'yi artırır ve telemetriyi başa sarar
+    sceneTelemetry.x = 2.5;
+    useAppStore.getState().startSimulation();
+    expect(useAppStore.getState().simulationRunId).toBe(startRunId + 2);
+    expect(sceneTelemetry.x).toBe(-6);
+    expect(sceneTelemetry.phase).toBe('running');
+
+    useAppStore.getState().resetSimulation();
+    expect(useAppStore.getState().simulationPhase).toBe('idle');
+    expect(sceneTelemetry.phase).toBe('idle');
+    expect(sceneTelemetry.x).toBe(-6);
+  });
+
+  it('hatalı ifade varken (errorMessage != null) startSimulation ve testAytSolution simülasyonu başlatmaz', () => {
+    const store = useAppStore.getState();
+    store.setActiveTab('tahmin');
+    store.setSpec({
+      leftExpr: '2++x',
+      pointZero: { kind: 'defined', value: 0 },
+      rightExpr: 'x',
+    });
+    expect(useAppStore.getState().errorMessage).toBeTruthy();
+
+    useAppStore.getState().startSimulation();
+    expect(useAppStore.getState().simulationPhase).toBe('idle');
+
+    // AYT sekmesinde de hata varken testAytSolution başlamamalı
+    useAppStore.getState().setActiveTab('ayt');
+    useAppStore.setState({ errorMessage: 'Geçersiz parametre' });
+    useAppStore.getState().testAytSolution();
+    expect(useAppStore.getState().simulationPhase).toBe('idle');
+    expect(useAppStore.getState().aytState.tested).toBe(false);
+  });
+
+  it('tahmin modu açıkken tahmin seçimleri tamamlanmadan startSimulation eklemi açmaz', () => {
+    const store = useAppStore.getState();
+    store.setActiveTab('tahmin');
+    store.setPredictionEnabled(true);
+
+    expect(useAppStore.getState().prediction.predictedContinuous).toBeNull();
+    useAppStore.getState().startSimulation();
+
+    expect(useAppStore.getState().simulationPhase).toBe('idle');
+    expect(useAppStore.getState().prediction.revealed).toBe(false);
+    expect(useAppStore.getState().isJointHidden()).toBe(true);
   });
 });

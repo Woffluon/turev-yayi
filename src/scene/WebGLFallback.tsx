@@ -1,4 +1,4 @@
-import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { Component, useMemo, type ErrorInfo, type ReactNode } from 'react';
 
 export interface SilentErrorBoundaryProps {
   fallback: ReactNode;
@@ -37,14 +37,24 @@ export class SilentErrorBoundary extends Component<
 
 export function isWebGLAvailable(): boolean {
   if (typeof document === 'undefined') return false;
+  let gl: WebGL2RenderingContext | WebGLRenderingContext | null = null;
   try {
     const canvas = document.createElement('canvas');
-    const gl2 = canvas.getContext('webgl2');
-    if (gl2) return true;
-    const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+    gl =
+      (canvas.getContext('webgl2') as WebGL2RenderingContext | null) ??
+      (canvas.getContext('webgl') as WebGLRenderingContext | null) ??
+      (canvas.getContext('experimental-webgl') as WebGLRenderingContext | null);
     return Boolean(gl);
   } catch {
     return false;
+  } finally {
+    if (gl) {
+      try {
+        gl.getExtension('WEBGL_lose_context')?.loseContext();
+      } catch {
+        // Bağlam temizliği opsiyonel
+      }
+    }
   }
 }
 
@@ -175,7 +185,12 @@ class SceneRenderErrorBoundary extends Component<
 }
 
 export function WebGLFallback({ contextLost, onRetry, children }: WebGLSceneGuardProps) {
-  if (typeof window !== 'undefined' && !isWebGLAvailable()) {
+  const webglSupported = useMemo(
+    () => (typeof window === 'undefined' ? true : isWebGLAvailable()),
+    []
+  );
+
+  if (!webglSupported) {
     return <WebGLFallbackCard reason="unsupported" />;
   }
   if (contextLost) {

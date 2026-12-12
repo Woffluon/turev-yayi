@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { PRESETS } from '../math';
 import { useAppStore } from '../store/useAppStore';
 import type { PointValueSpec } from '../types/contracts';
@@ -6,6 +6,12 @@ import { FormulaDisplay } from './FormulaDisplay';
 import { MathKeypad, applyKeypadAction, type KeypadActionId } from './MathKeypad';
 
 type ActiveEquationField = 'left' | 'right';
+
+interface PendingSelection {
+  field: ActiveEquationField;
+  value: string;
+  cursor: number;
+}
 
 function parsePointZeroNumber(raw: string): number | null {
   const normalized = raw.trim().replace(',', '.');
@@ -41,6 +47,19 @@ export function PredictPanel() {
 
   const leftRef = useRef<HTMLInputElement | null>(null);
   const rightRef = useRef<HTMLInputElement | null>(null);
+  const pendingSelectionRef = useRef<PendingSelection | null>(null);
+
+  useLayoutEffect(() => {
+    const pending = pendingSelectionRef.current;
+    if (!pending) return;
+
+    const el = pending.field === 'left' ? leftRef.current : rightRef.current;
+    pendingSelectionRef.current = null;
+
+    if (!el || el.value !== pending.value) return;
+    el.focus();
+    el.setSelectionRange(pending.cursor, pending.cursor);
+  }, [leftInput, rightInput]);
 
   useEffect(() => {
     setLeftInput(spec.leftExpr);
@@ -79,11 +98,13 @@ export function PredictPanel() {
   };
 
   const handleLeftChange = (value: string): void => {
+    pendingSelectionRef.current = null;
     setLeftInput(value);
     commitSpec(value, rightInput, pzMode, pzInput);
   };
 
   const handleRightChange = (value: string): void => {
+    pendingSelectionRef.current = null;
     setRightInput(value);
     commitSpec(leftInput, value, pzMode, pzInput);
   };
@@ -110,18 +131,26 @@ export function PredictPanel() {
 
     const { nextValue, nextCursor } = applyKeypadAction(currentText, start, end, action);
 
+    if (nextValue === currentText) {
+      pendingSelectionRef.current = null;
+      if (targetInput && targetInput.value === nextValue) {
+        targetInput.focus();
+        targetInput.setSelectionRange(nextCursor, nextCursor);
+      }
+      return;
+    }
+
     if (activeField === 'left') {
       handleLeftChange(nextValue);
     } else {
       handleRightChange(nextValue);
     }
 
-    window.requestAnimationFrame(() => {
-      const el = activeField === 'left' ? leftRef.current : rightRef.current;
-      if (!el) return;
-      el.focus();
-      el.setSelectionRange(nextCursor, nextCursor);
-    });
+    pendingSelectionRef.current = {
+      field: activeField,
+      value: nextValue,
+      cursor: nextCursor,
+    };
   };
 
   const predictionIncomplete =
@@ -239,6 +268,7 @@ export function PredictPanel() {
           <div className="pz-mode-row">
             <button
               type="button"
+              aria-pressed={pzMode === 'defined'}
               className={
                 pzMode === 'defined' ? 'btn-chip pz-mode-btn is-active' : 'btn-chip pz-mode-btn'
               }
@@ -248,6 +278,7 @@ export function PredictPanel() {
             </button>
             <button
               type="button"
+              aria-pressed={pzMode === 'undefined'}
               className={
                 pzMode === 'undefined' ? 'btn-chip pz-mode-btn is-active' : 'btn-chip pz-mode-btn'
               }

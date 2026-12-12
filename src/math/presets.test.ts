@@ -50,6 +50,36 @@ describe('PRESETS (P01..P14)', () => {
     const p04 = PRESETS.find((p) => p.id === 'P04')!;
     expect(analyzePiecewise(p04.spec).kinkAngleDeg).toBeCloseTo(90, 2);
   });
+
+  it('P01..P14 örneklerinin 4 adımlı doğrulama listelerini MEB 12. sınıf kapsamına göre üretir', () => {
+    const expectedChecklists: Record<string, [boolean, boolean, boolean, boolean]> = {
+      P01: [true, true, true, true],
+      P02: [true, true, false, false],
+      P03: [true, true, true, true],
+      P04: [true, true, true, false],
+      P05: [true, true, true, true],
+      P06: [false, true, false, false],
+      P07: [false, false, false, false],
+      P08: [true, true, true, false],
+      P09: [true, false, false, false],
+      P10: [true, true, true, true],
+      P11: [true, false, false, false],
+      P12: [true, true, true, false],
+      P13: [true, true, true, true],
+      P14: [true, true, true, false],
+    };
+
+    for (const preset of PRESETS) {
+      const analysis = analyzePiecewise(preset.spec);
+      const [s1, s2, s3, s4] = expectedChecklists[preset.id]!;
+      expect(analysis.checklist, `${preset.id} 4 adımlı liste`).toEqual({
+        step1Defined: s1,
+        step2LimitEqual: s2,
+        step3Continuous: s3,
+        step4Differentiable: s4,
+      });
+    }
+  });
 });
 
 describe('AYT_TASKS (A01..A05)', () => {
@@ -108,6 +138,15 @@ describe('AYT_TASKS (A01..A05)', () => {
           `${task.id} yanlış değer türevli olmamalı`
         ).toBe(false);
       }
+
+      // Negatif parametre ikamesi (örn. m=-2, n=-1, k=-3) geçerli ifade üretmeli
+      const negValues: Partial<Record<AytParamName, number>> = {};
+      for (const param of task.params) {
+        negValues[param.name] = -2;
+      }
+      const negSpec = buildAytSpec(task, negValues);
+      const negAnalysis = analyzePiecewise(negSpec);
+      expect(negAnalysis.valid, `${task.id} negatif parametre ikamesi geçerli olmalı`).toBe(true);
     }
   });
 });

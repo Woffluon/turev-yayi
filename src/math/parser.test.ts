@@ -141,12 +141,59 @@ describe('parseMathExpression & Dual-Number Evaluator', () => {
     }
   });
 
+  it('tanımsız noktaları (ln(-1), 1/0, sqrt(-1), 0^0) NaN olarak döndürür ve abs(0) türevini korur', () => {
+    const cases = ['ln(-1)', '1/0', 'sqrt(-1)', '0^0', '0^x', 'x^x'];
+    for (const expr of cases) {
+      const res = parseMathExpression(expr);
+      expect(res.ok, `${expr} ayrıştırılabilmeli`).toBe(true);
+      if (!res.ok) continue;
+      const dual = res.compiled.evaluateDual(0);
+      expect(Number.isNaN(dual.val), `${expr} val NaN olmalı`).toBe(true);
+      expect(Number.isNaN(dual.deriv), `${expr} deriv NaN olmalı`).toBe(true);
+    }
+
+    // x != 0 için x^0 = 1 ve türevi 0 kalmalı
+    const xPow0 = parseMathExpression('x^0');
+    expect(xPow0.ok).toBe(true);
+    if (xPow0.ok) {
+      expect(xPow0.compiled.evaluateDual(2)).toEqual({ val: 1, deriv: 0 });
+      expect(Number.isNaN(xPow0.compiled.evaluateValue(0))).toBe(true);
+    }
+
+    // Sabit abs(0) türevi 0 olmalı
+    const absZero = parseMathExpression('abs(0)');
+    expect(absZero.ok).toBe(true);
+    if (absZero.ok) {
+      expect(absZero.compiled.evaluateDual(0)).toEqual({ val: 0, deriv: 0 });
+    }
+  });
+
+  it('derin iç içe parantez ve uzun zincir ifadelerde (DoS) stack overflow üretmeden güvenli hata verir', () => {
+    const deepParensWithinLen = '('.repeat(80) + 'x' + ')'.repeat(80);
+    const deepParens = '('.repeat(2000) + 'x' + ')'.repeat(2000);
+    const longChain = 'x' + '+1'.repeat(10000);
+    const deepBars = '|'.repeat(2000) + 'x' + '|'.repeat(2000);
+
+    for (const bomb of [deepParensWithinLen, deepParens, longChain, deepBars]) {
+      const res = parseMathExpression(bomb);
+      expect(res.ok).toBe(false);
+      if (!res.ok) {
+        expect(res.error.length).toBeGreaterThan(0);
+      }
+      expect(() => formatTurkishFormula(bomb)).not.toThrow();
+    }
+  });
+
   it('güvenlik enjeksiyonlarını ve geçersiz sözdizimlerini Türkçe hata ile reddeder', () => {
     const invalidInputs = [
       'alert(1)',
       'window.location',
       "eval('1+1')",
       'process.exit()',
+      '<script>alert(1)</script>',
+      'javascript:alert(1)',
+      '__proto__',
+      'constructor',
       '2++x',
       '(x + 1',
       'x + 1)',

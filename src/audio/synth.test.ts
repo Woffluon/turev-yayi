@@ -301,4 +301,22 @@ describe('createSoundEngine (Web Audio API synth)', () => {
       0.05
     );
   });
+
+  it('updateMotionAudio NaN veya sonsuz hız/eğim aldığında AudioParam içine NaN geçirmez', () => {
+    vi.stubGlobal('fetch', undefined);
+    const mock = installMockAudioContext('running');
+    const engine = createSoundEngine();
+
+    engine.updateMotionAudio(Number.NaN, Number.NaN, 'running', 'steam_br86');
+
+    const oscFreqCalls = mock.oscillators[0]?.frequency?.setTargetAtTime?.mock.calls ?? [];
+    const gainCalls = mock.gains[1]?.gain?.setTargetAtTime?.mock.calls ?? [];
+    expect(oscFreqCalls.length).toBeGreaterThan(0);
+    for (const [val] of oscFreqCalls) {
+      expect(Number.isFinite(val)).toBe(true);
+    }
+    for (const [val] of gainCalls) {
+      expect(Number.isFinite(val)).toBe(true);
+    }
+  });
 });

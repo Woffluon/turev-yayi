@@ -201,6 +201,7 @@ export function ExplorePanel() {
             <div className="point-zero-inline">
               <button
                 type="button"
+                aria-pressed={!isPointZeroUndefined}
                 className={
                   !isPointZeroUndefined
                     ? 'mini-pill-btn is-active'
@@ -217,6 +218,7 @@ export function ExplorePanel() {
               </button>
               <button
                 type="button"
+                aria-pressed={isPointZeroUndefined}
                 className={
                   isPointZeroUndefined
                     ? 'mini-pill-btn is-active'

@@ -12,6 +12,9 @@ function evalPowerDual(a: Dual, b: Dual): Dual {
   if (b.deriv === 0) {
     const exp = b.val;
     if (exp === 0) {
+      if (a.val === 0) {
+        return NAN_DUAL;
+      }
       return { val: 1, deriv: 0 };
     }
     const val = Math.pow(a.val, exp);
@@ -111,7 +114,7 @@ export function evaluateAstDual(node: MathNode, x: number): Dual {
         case 'abs':
           return {
             val: Math.abs(u.val),
-            deriv: u.val > 0 ? u.deriv : u.val < 0 ? -u.deriv : NaN,
+            deriv: u.val > 0 ? u.deriv : u.val < 0 ? -u.deriv : u.deriv === 0 ? 0 : NaN,
           };
         case 'sqrt': {
           if (u.val < 0) return NAN_DUAL;

@@ -529,7 +529,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
 
   testAytSolution() {
     const state = get();
-    if (state.errorMessage && !state.analysis.valid) return;
+    if (state.errorMessage || !state.analysis.valid) return;
     syncTelemetryStart(state.analysis);
     sceneTelemetry.phase = 'running';
     soundEngine.playClick();
@@ -610,7 +610,15 @@ export const useAppStore = create<AppState>()((set, get) => ({
 
   startSimulation() {
     const state = get();
-    if (!state.analysis.valid) return;
+    if (!state.analysis.valid || state.errorMessage !== null) return;
+    if (
+      state.activeTab === 'tahmin' &&
+      state.prediction.enabled &&
+      (state.prediction.predictedContinuous === null ||
+        state.prediction.predictedDifferentiable === null)
+    ) {
+      return;
+    }
 
     syncTelemetryStart(state.analysis);
     sceneTelemetry.phase = 'running';
